@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.1**.
+Version de l'application : **0.0.2**.
 
 ## 1. Présentation
 
@@ -51,7 +51,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.1-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.2-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -84,7 +84,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.1`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.2`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -175,10 +175,17 @@ japonais, arabe, turc, arabe du Maroc.
 
 ### 8.1 Page Téléchargements
 
-Ajoute une adresse `http://`, `https://` ou `ftp://`. Chaque ligne montre le
-nom, l'état, la progression et la taille. Boutons : pause, reprendre (reprise
-HTTP `Range`), annuler, retirer, ouvrir le dossier. Dans la barre du haut :
-ouvrir le dossier des téléchargements et vider la liste des terminés.
+Ajoute une adresse `http://`, `https://`, `ftp://` ou une page vidéo (bouton
+**Ajouter une URL**). Chaque ligne montre une icône de type, le nom et le
+type, la taille, l'état avec une barre de progression, la vitesse, le temps
+restant et la date d'ajout. Barre d'outils : Ajouter une URL, Démarrer la
+file, Arrêter la file, Tout arrêter, Ouvrir le dossier, Réglages.
+
+- **Retirer** enlève la ligne de la liste et **garde le fichier** dans le
+dossier de téléchargements.
+- **Supprimer** efface le fichier du disque après confirmation.
+- « Vider la liste des terminés » ne supprime aucun fichier.
+- Coche des lignes pour agir sur plusieurs téléchargements à la fois.
 
 - Les fichiers vont dans `~/Downloads/ps5-download-manager/` par défaut, ou
   dans le dossier choisi dans **Réglages → Application → Dossier de
@@ -202,8 +209,8 @@ l'historique. L'historique est conservé dans
 ### 8.3 Actions (fenêtre web)
 
 Les mêmes actions sont disponibles dans la page web : ouvrir le dossier, tout
-mettre en pause, tout reprendre, vider la liste des terminés, effacer
-l'historique.
+mettre en pause, tout reprendre, retirer les terminés de la liste (fichiers
+conservés), effacer l'historique.
 
 ## 9. Réglages
 
@@ -244,7 +251,7 @@ Les fichiers de l'application sont supprimés. Les réglages
 
 ## 11. Version
 
-- L'application commence en **0.0.1** et reste en `0.0.x`.
+- L'application a commencé en **0.0.1** et reste en `0.0.x`.
 - Seul l'auteur décide du passage à `0.1.0`, `0.2.0`…
 - La version est dans `app/version.txt` (source unique). Le tag de release est
   `v0.0.1`, `v0.1.0`, etc.
@@ -305,11 +312,13 @@ téléchargements.
 ### Torrents
 
 L'onglet **Torrents** accepte un lien `magnet:?xt=…` ou un fichier `.torrent`
-(saisis son chemin ou utilise le bouton **Parcourir**). Le tableau montre le
-nom, la progression, la taille, la vitesse et des boutons pause / reprise /
-retrait. Le moteur est **libtorrent** (`sudo dnf install python3-libtorrent`) ;
-sans lui, la page indique la commande à lancer. Les torrents sont relancés au
-démarrage suivant.
+(bouton **Ajouter un torrent**). Le tableau montre une icône, le nom, la
+taille, l'état avec une barre de progression, la vitesse, le temps restant et
+la date d'ajout. **Retirer** enlève le torrent de la liste et garde les
+fichiers ; **Supprimer** efface les fichiers du disque après confirmation. Le
+moteur est **libtorrent**, installé automatiquement (`sudo dnf install
+python3-libtorrent`) ; sans lui, la page indique la commande à lancer. Les
+torrents sont relancés au démarrage suivant.
 
 ### Vidéo et streaming
 

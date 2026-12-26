@@ -87,6 +87,7 @@ class TorrentManager:
         self._session = None
         self._handles: dict[str, Any] = {}
         self._handles_lock = threading.RLock()
+        self._added: dict[str, float] = {}
         self._last_emit = 0.0
         self._wake = threading.Event()
         self._stop = False
@@ -192,11 +193,12 @@ class TorrentManager:
             try:
                 source = entry.get("magnet") or ""
                 torrent_path = entry.get("file") or ""
+                added = float(entry.get("added") or 0.0) or None
                 if torrent_path and Path(torrent_path).is_file():
-                    self._add_file_locked(Path(torrent_path), paused=False)
+                    self._add_file_locked(Path(torrent_path), paused=False, added=added)
                 elif source:
-                    self._add_magnet_locked(str(source), paused=False)
-            except (TorrentError, OSError):
+                    self._add_magnet_locked(str(source), paused=False, added=added)
+            except (TorrentError, OSError, TypeError, ValueError):
                 continue
 
     # ------------------------------------------------------------------- ajout
@@ -204,7 +206,7 @@ class TorrentManager:
         if self._lt is None or self._session is None:
             raise TorrentError(install_hint())
 
-    def _add_magnet_locked(self, uri: str, paused: bool = False) -> str:
+    def _add_magnet_locked(self, uri: str, paused: bool = False, added: float | None = None) -> str:
         lt = self._lt
         self._require()
         params = lt.parse_magnet_uri(uri)
@@ -215,10 +217,12 @@ class TorrentManager:
         info_hash = str(handle.info_hash())
         with self._handles_lock:
             self._handles[info_hash] = handle
-        self._remember({"hash": info_hash, "magnet": uri})
+        stamp = float(added or time.time())
+        self._added[info_hash] = stamp
+        self._remember({"hash": info_hash, "magnet": uri, "added": stamp})
         return info_hash
 
-    def _add_file_locked(self, path: Path, paused: bool = False) -> str:
+    def _add_file_locked(self, path: Path, paused: bool = False, added: float | None = None) -> str:
         lt = self._lt
         self._require()
         params = lt.add_torrent_params()
@@ -236,7 +240,9 @@ class TorrentManager:
             saved.write_bytes(Path(path).read_bytes())
         except OSError:
             saved = path
-        self._remember({"hash": info_hash, "file": str(saved)})
+        stamp = float(added or time.time())
+        self._added[info_hash] = stamp
+        self._remember({"hash": info_hash, "file": str(saved), "added": stamp})
         return info_hash
 
     def add_magnet(self, uri: str) -> str:
@@ -288,6 +294,32 @@ class TorrentManager:
         self._wake.set()
         return True
 
+    def pause_all(self) -> int:
+        with self._handles_lock:
+            handles = list(self._handles.values())
+        count = 0
+        for handle in handles:
+            try:
+                handle.pause()
+                count += 1
+            except Exception:  # noqa: BLE001
+                continue
+        self._wake.set()
+        return count
+
+    def resume_all(self) -> int:
+        with self._handles_lock:
+            handles = list(self._handles.values())
+        count = 0
+        for handle in handles:
+            try:
+                handle.resume()
+                count += 1
+            except Exception:  # noqa: BLE001
+                continue
+        self._wake.set()
+        return count
+
     def remove(self, info_hash: str, delete_files: bool = False) -> bool:
         lt = self._lt
         info_hash = str(info_hash)
@@ -301,14 +333,15 @@ class TorrentManager:
                 self._session.remove_torrent(handle, flags)
             except Exception:  # noqa: BLE001
                 pass
+        self._added.pop(info_hash, None)
         self._forget(info_hash)
         self._changed()
         return True
 
-    def remove_all(self) -> int:
+    def remove_all(self, delete_files: bool = False) -> int:
         with self._handles_lock:
             hashes = list(self._handles)
-        return sum(1 for info_hash in hashes if self.remove(info_hash))
+        return sum(1 for info_hash in hashes if self.remove(info_hash, delete_files=delete_files))
 
     # ------------------------------------------------------------------- état
     def _status(self, handle: Any) -> str:
@@ -371,6 +404,10 @@ class TorrentManager:
         if not name:
             name = info_hash[:12]
         error = _error_text(getattr(status, "error", ""))
+        down_speed = int(getattr(status, "download_rate", 0) or 0)
+        eta = None
+        if down_speed > 0 and total > received:
+            eta = int((total - received) / down_speed)
         return {
             "id": info_hash,
             "name": name,
@@ -378,11 +415,13 @@ class TorrentManager:
             "progress": max(0.0, min(1.0, progress)),
             "received": received,
             "total": total,
-            "down_speed": int(getattr(status, "download_rate", 0) or 0),
+            "down_speed": down_speed,
             "up_speed": int(getattr(status, "upload_rate", 0) or 0),
             "peers": int(getattr(status, "num_peers", 0) or 0),
             "ratio": float(getattr(status, "ratio", 0.0) or 0.0),
             "dest": str(self.directory),
+            "created": float(self._added.get(info_hash, 0.0) or 0.0),
+            "eta": eta,
             "error": error,
         }
 

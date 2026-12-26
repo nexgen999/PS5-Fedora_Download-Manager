@@ -501,6 +501,10 @@ class DownloadManager:
         return sum(1 for item_id in ids if self.resume(item_id))
 
     def remove(self, item_id: int) -> bool:
+        """Retire l'élément de la liste. Un fichier terminé est conservé.
+
+        Pour supprimer aussi le fichier du disque, utiliser ``delete_file``.
+        """
         with self._lock:
             item = self._find(item_id)
             if item is None or item.status == "running":
@@ -510,17 +514,27 @@ class DownloadManager:
             self._reasons.pop(item_id, None)
             if item.kind == "video":
                 self._remove_partial_video(item)
-            else:
+            elif item.status != "done":
                 self._remove_part(item)
-            if item.status == "done":
-                try:
-                    Path(item.dest).unlink(missing_ok=True)
-                except OSError:
-                    pass
             self._changed(persist=True)
             return True
 
+    def delete_file(self, item_id: int) -> bool:
+        """Supprime le fichier téléchargé du disque et retire l'élément de la liste."""
+        with self._lock:
+            item = self._find(item_id)
+            if item is None or item.status == "running":
+                return False
+            destination = Path(item.dest)
+        try:
+            if destination.is_file():
+                destination.unlink()
+        except OSError:
+            return False
+        return self.remove(item_id)
+
     def clear_finished(self) -> None:
+        """Retire de la liste les terminés et annulés. Les fichiers restent sur le disque."""
         with self._lock:
             self._items = [
                 item for item in self._items if item.status not in ("done", "cancelled")

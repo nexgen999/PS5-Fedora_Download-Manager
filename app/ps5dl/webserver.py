@@ -403,7 +403,14 @@ class Handler(BaseHTTPRequestHandler):
             if controller.torrents is None:
                 raise ValueError("Gestionnaire de torrents indisponible")
             if action == "remove_all":
-                return 200, {"ok": True, "done": controller.torrents.remove_all()}
+                return 200, {
+                    "ok": True,
+                    "done": controller.torrents.remove_all(delete_files=bool(body.get("delete_files"))),
+                }
+            if action == "pause_all":
+                return 200, {"ok": True, "done": controller.torrents.pause_all()}
+            if action == "resume_all":
+                return 200, {"ok": True, "done": controller.torrents.resume_all()}
             info_hash = str(body.get("id") or "")
             try:
                 if action == "pause":
@@ -411,7 +418,10 @@ class Handler(BaseHTTPRequestHandler):
                 elif action == "resume":
                     done = controller.torrents.resume(info_hash)
                 elif action == "remove":
+                    # Retire de la liste. Le fichier reste, sauf demande explicite.
                     done = controller.torrents.remove(info_hash, delete_files=bool(body.get("delete_files")))
+                elif action == "delete":
+                    done = controller.torrents.remove(info_hash, delete_files=True)
                 else:
                     return 404, {"ok": False, "error": "route inconnue"}
             except torrents_mod.TorrentError as exc:
@@ -471,7 +481,11 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/downloads/") and method == "POST":
             action = path.rsplit("/", 1)[-1]
             if action == "clear":
+                # Retire les terminés de la liste. Les fichiers restent sur le disque.
                 controller.downloads.clear_finished()
+                return 200, {"ok": True}
+            if action == "cancel_all":
+                controller.downloads.cancel_all()
                 return 200, {"ok": True}
             try:
                 item_id = int(body.get("id"))
@@ -484,7 +498,11 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "cancel":
                 done = controller.downloads.cancel(item_id)
             elif action == "remove":
+                # Retire de la liste. Un fichier terminé est conservé.
                 done = controller.downloads.remove(item_id)
+            elif action == "delete":
+                # Supprime le fichier du disque et retire l'élément de la liste.
+                done = controller.downloads.delete_file(item_id)
             else:
                 return 404, {"ok": False, "error": "route inconnue"}
             return 200, {"ok": True, "done": done}

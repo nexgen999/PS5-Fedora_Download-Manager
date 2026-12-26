@@ -6,6 +6,44 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.2 — 2026-12-26
+
+### Automatic tool install
+
+- `install.sh` also installs `python3-libtorrent`, `yt-dlp`, `ffmpeg` and
+  `megatools`, in addition to GTK 4, Libadwaita and PyGObject.
+- If the grouped install fails (for example `ffmpeg` without RPM Fusion), each
+  package is retried alone, so the others are installed anyway.
+- At app start and after an update, missing tools are installed automatically
+  (`pkexec` + `dnf`).
+- `--deps` lists missing packages and tools; `--install-deps` installs them
+  all.
+
+### Automatic update
+
+- Version 0.0.2: version 0.0.1 will offer this update.
+- Without a published GitHub release, the app installs the archive of the
+  `main` branch, then the missing tools.
+
+### Downloads and Torrents pages
+
+- Toolbar: Add URL / torrent, Start Queue, Stop Queue, Stop All, Open Folder,
+  Settings.
+- Table with checkboxes, file type icon, name and type, size, status with a
+  coloured progress bar, speed, time left and relative date added.
+- Multi-selection: resume, pause, remove from list, delete files.
+- Footer: item count and total speed.
+- Same look in the GTK window and on the web page.
+
+### Remove or delete
+
+- **Remove** takes the item out of the list and keeps the downloaded file.
+- **Delete** removes the file from disk after confirmation, then removes the
+  item from the list.
+- "Remove finished from the list" no longer deletes any file.
+- Torrents: **Remove** keeps the files, **Delete** removes the downloaded
+  files.
+
 ## 0.0.1 — 2026-12-26
 
 First version of **PS5 Fedora - Download Manager**, built from the common

@@ -3,7 +3,7 @@
 This guide completes the presentation in the [README](../../README_en.md).
 It is in English; the French version is in [docs/fr/guide.md](../fr/guide.md).
 
-Application version: **0.0.1**.
+Application version: **0.0.2**.
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ license. Never the documentation.
 
 - **RPM**: `ps5-download-manager-<version>.rpm` (or `-latest.rpm`) on GitHub
   releases. Install:
-  `sudo dnf install ./ps5-download-manager-0.0.1-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.2-1.fc41.noarch.rpm`.
 - **Light AppImage**: `ps5-download-manager-<version>-x86_64.AppImage`. Make it
   executable and run it. It contains the app and uses Python 3 and GTK 4 from
   the system; if a package is missing, the app installs it. If FUSE is not
@@ -82,7 +82,7 @@ license. Never the documentation.
 ### 4.1 Header
 
 - **Centre**: the app icon and title.
-- **Right**: the version (`v0.0.1`), the update button (arrow icon), the
+- **Right**: the version (`v0.0.2`), the update button (arrow icon), the
   terminal icon.
 
 ### 4.2 Sidebar
@@ -171,10 +171,16 @@ Turkish, Moroccan Arabic.
 
 ### 8.1 Downloads page
 
-Add an `http://`, `https://` or `ftp://` address. Each line shows the name,
-state, progress and size. Buttons: pause, resume (HTTP `Range` resume), cancel,
-remove, open the folder. In the top bar: open the downloads folder and clear
-the finished list.
+Add an `http://`, `https://`, `ftp://` address or a video page (**Add URL**
+button). Each line shows a type icon, name and type, size, status with a
+progress bar, speed, time left and date added. Toolbar: Add URL, Start Queue,
+Stop Queue, Stop All, Open Folder, Settings.
+
+- **Remove** takes the line out of the list and **keeps the file** in the
+downloads folder.
+- **Delete** removes the file from disk after confirmation.
+- "Remove finished from the list" deletes no file.
+- Tick lines to act on several downloads at once.
 
 - Files go to `~/Downloads/ps5-download-manager/` by default, or to the folder
   set in **Settings → Application → Destination folder**.
@@ -197,7 +203,7 @@ maximum).
 ### 8.3 Actions (web page)
 
 The same actions are available on the web page: open folder, pause all, resume
-all, clear finished list, clear history.
+all, remove finished from the list (files kept), clear history.
 
 ## 9. Settings
 
@@ -238,7 +244,7 @@ The app files are removed. Settings
 
 ## 11. Version
 
-- The application starts at **0.0.1** and stays in `0.0.x`.
+- The application started at **0.0.1** and stays in `0.0.x`.
 - Only the author decides when to move to `0.1.0`, `0.2.0`…
 - The version lives in `app/version.txt` (single source). The release tag is
   `v0.0.1`, `v0.1.0`, etc.
@@ -291,9 +297,11 @@ Direct `ftp://` addresses are still accepted in the download URL field.
 
 ### Torrents
 
-The **Torrents** tab accepts a `magnet:?xt=…` link or a `.torrent` file (type
-its path or use **Browse**). The table shows name, progress, size, speed and
-pause / resume / remove buttons. The engine is **libtorrent**
+The **Torrents** tab accepts a `magnet:?xt=…` link or a `.torrent` file
+(**Add Torrent** button). The table shows an icon, name, size, status with a
+progress bar, speed, time left and date added. **Remove** takes the torrent
+out of the list and keeps the files; **Delete** removes the files from disk
+after confirmation. The engine is **libtorrent**, installed automatically
 (`sudo dnf install python3-libtorrent`); without it the page shows the command
 to run. Torrents start again at the next launch.
 

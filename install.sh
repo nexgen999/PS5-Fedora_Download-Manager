@@ -37,7 +37,8 @@ Usage : install.sh [options]
 
   --source DIR   dossier app/ à installer (défaut : dossier local ou dernière release)
   --uninstall    supprime l'application (garde les réglages)
-  --no-deps      n'installe pas les paquets manquants (GTK 4, Libadwaita, PyGObject)
+  --no-deps      n'installe pas les paquets manquants (GTK 4, Libadwaita,
+                 PyGObject, libtorrent, yt-dlp, ffmpeg, megatools)
   -h, --help     affiche cette aide
 EOF
 }

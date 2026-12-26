@@ -6,6 +6,46 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.2 — 26/12/2026
+
+### Installation automatique des outils
+
+- `install.sh` installe aussi `python3-libtorrent`, `yt-dlp`, `ffmpeg` et
+  `megatools`, en plus de GTK 4, Libadwaita et PyGObject.
+- Si l'installation groupée échoue (par exemple `ffmpeg` sans RPM Fusion),
+  chaque paquet est retenté seul : les autres sont installés quand même.
+- Au lancement de l'application et après une mise à jour, les outils manquants
+  sont installés automatiquement (`pkexec` + `dnf`).
+- `--deps` liste les paquets et outils manquants ; `--install-deps` installe
+  tout.
+
+### Mise à jour automatique
+
+- Version 0.0.2 : la version 0.0.1 proposera cette mise à jour.
+- Sans release GitHub publiée, l'application installe l'archive de la branche
+  `main`, puis les outils manquants.
+
+### Pages Téléchargements et Torrents
+
+- Barre d'outils : Ajouter une URL / un torrent, Démarrer la file, Arrêter la
+  file, Tout arrêter, Ouvrir le dossier, Réglages.
+- Tableau avec cases à cocher, icône par type de fichier, nom et type, taille,
+  état avec barre de progression colorée, vitesse, temps restant et date
+  d'ajout relative.
+- Sélection multiple : reprendre, mettre en pause, retirer de la liste,
+  supprimer les fichiers.
+- Pied de page : nombre d'éléments et vitesse totale.
+- Même présentation dans la fenêtre GTK et dans la page web.
+
+### Retirer ou supprimer
+
+- **Retirer** enlève l'élément de la liste et conserve le fichier téléchargé.
+- **Supprimer** efface le fichier du disque après confirmation, puis retire
+  l'élément de la liste.
+- « Vider la liste des terminés » ne supprime plus aucun fichier.
+- Torrents : **Retirer** garde les fichiers, **Supprimer** efface les fichiers
+  téléchargés.
+
 ## 0.0.1 — 26/12/2026
 
 Première version de **PS5 Fedora - Download Manager**, construite à partir de

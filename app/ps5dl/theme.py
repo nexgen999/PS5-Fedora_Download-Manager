@@ -57,6 +57,18 @@ TERMINAL_CSS = """
 .ps5-term-input {
   padding: 8px 10px;
 }
+.ps5-progress-paused progress {
+  background-color: @warning_color;
+}
+.ps5-progress-done progress {
+  background-color: @success_color;
+}
+.ps5-progress-error progress {
+  background-color: @error_color;
+}
+.ps5-progress-running progress {
+  background-color: @accent_bg_color;
+}
 """
 
 

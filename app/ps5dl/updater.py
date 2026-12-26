@@ -240,7 +240,13 @@ def install(info: UpdateInfo, log: Log | None = None, progress: Progress | None 
             return True, f"Version {info.version} installée."
 
         # Installation utilisateur (~/.local) : archive tar.gz.
-        url = info.url or _release_url(info.version, f"{paths.APP_SLUG}-latest.tar.gz")
+        if info.url:
+            url = info.url
+        elif info.source == "main":
+            # Pas de release publiée : archive de la branche main.
+            url = f"{paths.REPO_URL}/archive/refs/heads/{paths.BRANCH}.tar.gz"
+        else:
+            url = _release_url(info.version, f"{paths.APP_SLUG}-latest.tar.gz")
         archive = tmp_path / "update.tar.gz"
         say(f"Téléchargement de la version {info.version}…")
         try:
@@ -271,4 +277,12 @@ def install(info: UpdateInfo, log: Log | None = None, progress: Progress | None 
         launcher = target / paths.APP_SLUG
         if launcher.is_file():
             os.chmod(launcher, 0o755)
+        # Nouveaux outils éventuels (libtorrent, yt-dlp, ffmpeg, megatools).
+        try:
+            from . import deps
+
+            say("Vérification des outils de téléchargement…")
+            deps.ensure_runtime_dependencies(log=say)
+        except Exception as exc:  # noqa: BLE001 - la mise à jour reste valide
+            say(f"Outils de téléchargement : {exc}")
         return True, f"Version {info.version} installée."

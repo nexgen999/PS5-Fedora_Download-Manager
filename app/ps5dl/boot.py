@@ -30,12 +30,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--install-deps",
         action="store_true",
-        help="installe les dépendances manquantes (GTK 4, Libadwaita, PyGObject) et quitte",
+        help=(
+            "installe les dépendances manquantes (GTK 4, Libadwaita, PyGObject, "
+            "libtorrent, yt-dlp, ffmpeg, megatools) et quitte"
+        ),
     )
     parser.add_argument(
         "--deps",
         action="store_true",
-        help="affiche les dépendances manquantes et quitte",
+        help="affiche les dépendances et outils manquants et quitte",
     )
     args, remaining = parser.parse_known_args(argv)
 
@@ -43,16 +46,17 @@ def main(argv: list[str] | None = None) -> int:
         return _print_version()
 
     if args.deps:
-        missing = deps.missing_gui_packages()
+        missing = deps.missing_gui_packages() + deps.missing_runtime_packages()
         print(", ".join(missing) if missing else "ok")
         return 1 if missing else 0
 
     if args.install_deps:
-        ok, remaining_packages = deps.ensure_gui_dependencies(log=print)
-        if not ok:
-            print("Paquets encore manquants : " + ", ".join(remaining_packages), file=sys.stderr)
-            return 1
-        return 0
+        ok, gui_missing, runtime_missing = deps.ensure_all_dependencies(log=print)
+        if gui_missing:
+            print("Paquets encore manquants : " + ", ".join(gui_missing), file=sys.stderr)
+        if runtime_missing:
+            print("Outils encore manquants : " + ", ".join(runtime_missing), file=sys.stderr)
+        return 0 if ok and not runtime_missing else 1
 
     if os.environ.get("PS5DL_SKIP_DEPS") != "1":
         ok, remaining_packages = deps.ensure_gui_dependencies()
@@ -63,6 +67,12 @@ def main(argv: list[str] | None = None) -> int:
                 _BILINGUAL_DEP_ERROR.format(packages=names),
             )
             return 1
+        # Outils des téléchargements : installés au lancement s'ils manquent.
+        # Un échec (ffmpeg sans RPM Fusion, pas de pkexec) ne bloque pas l'app.
+        try:
+            deps.ensure_runtime_dependencies()
+        except Exception as exc:  # noqa: BLE001
+            print("Outils de téléchargement : " + str(exc), file=sys.stderr)
 
     try:
         from . import app as gui_app

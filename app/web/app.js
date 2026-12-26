@@ -7,6 +7,10 @@
 "use strict";
 
 const state = {
+  dlSel: new Set(),
+  trSel: new Set(),
+  dlAddOpen: false,
+  trAddOpen: false,
   texts: {},
   lang: "en",
   dir: "ltr",
@@ -348,35 +352,57 @@ function renderPanel() {
   } else if (section === "downloads") {
     const kindOptions = KIND_CHOICES.map((item) => `<option value="${esc(item[0])}">${esc(t(item[1]))}</option>`).join("");
     panel.innerHTML = `<h1>${esc(t("downloads.title"))}</h1>` +
-      `<div class="cards stats-cards">` +
-      `<div class="card card-tile"><span class="label">${esc(t("downloads.stats.speed"))}</span><span class="value" id="stat-speed">—</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("downloads.stats.active"))}</span><span class="value" id="stat-active">0</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("downloads.stats.done"))}</span><span class="value" id="stat-done">0</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("downloads.stats.received"))}</span><span class="value" id="stat-received">0 o</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("downloads.stats.total"))}</span><span class="value" id="stat-total">0 o</span></div>` +
+      `<div class="card queue-card"><div class="toolbar">` +
+      `<button type="button" id="downloads-add-toggle" class="tool-btn${state.dlAddOpen ? " active" : ""}" title="${esc(t("downloads.add.toggle_hint"))}"><span class="tool-icon">＋</span><span>${esc(t("downloads.toolbar.add_url"))}</span></button>` +
+      `<span class="tool-sep"></span>` +
+      `<button type="button" id="downloads-start-all" class="tool-btn"><span class="tool-icon">▶</span><span>${esc(t("downloads.toolbar.start_queue"))}</span></button>` +
+      `<button type="button" id="downloads-stop-queue" class="tool-btn"><span class="tool-icon">⏸</span><span>${esc(t("downloads.toolbar.stop_queue"))}</span></button>` +
+      `<button type="button" id="downloads-stop-all" class="tool-btn"><span class="tool-icon">⏹</span><span>${esc(t("downloads.toolbar.stop_all"))}</span></button>` +
+      `<span class="tool-sep"></span>` +
+      `<button type="button" id="downloads-open" class="tool-btn"><span class="tool-icon">📂</span><span>${esc(t("downloads.toolbar.open_folder"))}</span></button>` +
+      `<button type="button" id="downloads-settings" class="tool-btn"><span class="tool-icon">⚙</span><span>${esc(t("downloads.toolbar.settings"))}</span></button>` +
       `</div>` +
-      `<div class="card"><h2>${esc(t("downloads.add"))}</h2><div class="inline">` +
+      `<div id="downloads-add-form" class="dl-add-form${state.dlAddOpen ? "" : " hidden"}">` +
       `<input type="url" id="download-url" placeholder="${esc(t("web.downloads.url_placeholder"))}" style="flex:1 1 320px">` +
       `<select id="download-kind" style="max-width:220px" title="${esc(t("downloads.add.kind"))}">${kindOptions}</select>` +
-      `<button type="button" id="download-add" class="btn primary">${esc(t("downloads.add.button"))}</button></div>` +
-      `<div class="inline" style="margin-top:10px">` +
-      `<button type="button" id="downloads-pause-all" class="btn">${esc(t("dl.action.pause_all"))}</button>` +
-      `<button type="button" id="downloads-resume-all" class="btn">${esc(t("dl.action.resume_all"))}</button>` +
-      `<button type="button" id="downloads-clear" class="btn">${esc(t("downloads.clear"))}</button>` +
-      `<button type="button" id="downloads-open" class="btn">${esc(t("downloads.open_folder"))}</button>` +
-      `</div></div>` +
-      `<div class="card table-card"><table class="dl-table"><thead><tr>` +
-      `<th>${esc(t("downloads.col.name"))}</th><th>${esc(t("downloads.col.progress"))}</th>` +
-      `<th>${esc(t("downloads.col.speed"))}</th><th>${esc(t("downloads.col.actions"))}</th>` +
-      `</tr></thead><tbody id="downloads-body"></tbody></table></div>`;
+      `<button type="button" id="download-add" class="btn primary">＋ ${esc(t("downloads.add.button"))}</button></div>` +
+      `<div id="downloads-selection" class="selection-bar hidden">` +
+      `<span id="downloads-selected-count"></span><div class="inline">` +
+      `<button type="button" class="btn small" data-bulk="resume">▶ ${esc(t("downloads.resume"))}</button>` +
+      `<button type="button" class="btn small" data-bulk="pause">⏸ ${esc(t("downloads.pause"))}</button>` +
+      `<button type="button" class="btn small" data-bulk="remove" title="${esc(t("downloads.action.remove_list.hint"))}">${esc(t("downloads.action.remove_list"))}</button>` +
+      `<button type="button" class="btn small danger" data-bulk="delete" title="${esc(t("downloads.action.delete_file.hint"))}">${esc(t("downloads.action.delete_file"))}</button>` +
+      `</div></div></div>` +
+      `<div class="card table-card dl-list-card"><table class="dl-table"><thead><tr>` +
+      `<th class="dl-check"><input type="checkbox" id="downloads-select-all" title="${esc(t("downloads.select_all"))}"></th>` +
+      `<th>${esc(t("downloads.col.name"))}</th><th>${esc(t("downloads.col.size"))}</th><th>${esc(t("downloads.col.status"))}</th>` +
+      `<th>${esc(t("downloads.col.speed"))}</th><th>${esc(t("downloads.col.eta"))}</th><th>${esc(t("downloads.col.added"))}</th><th>${esc(t("downloads.col.actions"))}</th>` +
+      `</tr></thead><tbody id="downloads-body"></tbody></table>` +
+      `<div class="list-footer"><span id="downloads-footer-count"></span><span id="downloads-footer-speed"></span></div></div>`;
+    document.getElementById("downloads-add-toggle").addEventListener("click", () => {
+      state.dlAddOpen = !state.dlAddOpen;
+      document.getElementById("downloads-add-toggle").classList.toggle("active", state.dlAddOpen);
+      document.getElementById("downloads-add-form").classList.toggle("hidden", !state.dlAddOpen);
+      if (state.dlAddOpen) document.getElementById("download-url").focus();
+    });
     document.getElementById("download-add").addEventListener("click", addDownload);
     document.getElementById("download-url").addEventListener("keydown", (event) => {
       if (event.key === "Enter") addDownload();
     });
-    document.getElementById("downloads-clear").addEventListener("click", () => downloadsAction("clear"));
-    document.getElementById("downloads-pause-all").addEventListener("click", () => runAction("dl.pause_all", t("dl.action.pause_all"), false));
-    document.getElementById("downloads-resume-all").addEventListener("click", () => runAction("dl.resume_all", t("dl.action.resume_all"), false));
+    document.getElementById("downloads-start-all").addEventListener("click", () => runAction("dl.resume_all", t("dl.action.resume_all"), false));
+    document.getElementById("downloads-stop-queue").addEventListener("click", () => runAction("dl.pause_all", t("dl.action.pause_all"), false));
+    document.getElementById("downloads-stop-all").addEventListener("click", () => downloadsAction("cancel_all", 0));
     document.getElementById("downloads-open").addEventListener("click", () => runAction("dl.open_folder", t("downloads.open_folder"), false));
+    document.getElementById("downloads-settings").addEventListener("click", () => openSection("settings"));
+    document.getElementById("downloads-select-all").addEventListener("change", (event) => {
+      const items = (state.data && state.data.downloads) || [];
+      state.dlSel.clear();
+      if (event.target.checked) items.forEach((item) => state.dlSel.add(item.id));
+      renderDownloads();
+    });
+    panel.querySelectorAll("button[data-bulk]").forEach((button) => {
+      button.addEventListener("click", () => downloadsBulk(button.dataset.bulk));
+    });
     renderDownloads();
   } else if (section === "ftp") {
     if (!state.ftp.localLoaded) {
@@ -390,28 +416,60 @@ function renderPanel() {
     });
   } else if (section === "torrent") {
     panel.innerHTML = `<h1>${esc(t("nav.torrent"))}</h1><p class="sub">${esc(t("torrents.add.sub"))}</p>` +
-      `<div class="cards stats-cards">` +
-      `<div class="card card-tile"><span class="label">${esc(t("torrents.stats.down"))}</span><span class="value" id="torrent-stat-down">—</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("torrents.stats.up"))}</span><span class="value" id="torrent-stat-up">—</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("torrents.stats.active"))}</span><span class="value" id="torrent-stat-active">0</span></div>` +
-      `<div class="card card-tile"><span class="label">${esc(t("torrents.stats.total"))}</span><span class="value" id="torrent-stat-total">0</span></div>` +
+      `<div class="card queue-card"><div class="toolbar">` +
+      `<button type="button" id="torrent-add-toggle" class="tool-btn${state.trAddOpen ? " active" : ""}" title="${esc(t("downloads.add.toggle_hint"))}"><span class="tool-icon">＋</span><span>${esc(t("torrents.toolbar.add"))}</span></button>` +
+      `<span class="tool-sep"></span>` +
+      `<button type="button" id="torrent-start-all" class="tool-btn"><span class="tool-icon">▶</span><span>${esc(t("torrents.toolbar.start_queue"))}</span></button>` +
+      `<button type="button" id="torrent-stop-queue" class="tool-btn"><span class="tool-icon">⏸</span><span>${esc(t("torrents.toolbar.stop_queue"))}</span></button>` +
+      `<button type="button" id="torrent-stop-all" class="tool-btn"><span class="tool-icon">⏹</span><span>${esc(t("torrents.toolbar.stop_all"))}</span></button>` +
+      `<span class="tool-sep"></span>` +
+      `<button type="button" id="torrent-open" class="tool-btn"><span class="tool-icon">📂</span><span>${esc(t("torrents.toolbar.open_folder"))}</span></button>` +
+      `<button type="button" id="torrent-settings" class="tool-btn"><span class="tool-icon">⚙</span><span>${esc(t("torrents.toolbar.settings"))}</span></button>` +
       `</div>` +
-      `<div class="card"><h2>${esc(t("torrents.add"))}</h2>` +
       `<p id="torrent-unavailable" class="sub hidden">${esc(t("torrents.unavailable.sub"))}</p>` +
+      `<div id="torrent-add-form" class="dl-add-form${state.trAddOpen ? "" : " hidden"}">` +
       `<div class="inline"><input type="text" id="torrent-magnet" placeholder="magnet:?xt=urn:btih:…" style="flex:1 1 320px">` +
-      `<button type="button" id="torrent-add-magnet" class="btn primary">${esc(t("torrents.add.button"))}</button></div>` +
+      `<button type="button" id="torrent-add-magnet" class="btn primary">＋ ${esc(t("torrents.add.button"))}</button></div>` +
       `<div class="inline" style="margin-top:10px"><input type="text" id="torrent-path" placeholder="${esc(t("torrents.file.placeholder"))}" style="flex:1 1 280px">` +
       `<input type="file" id="torrent-file" accept=".torrent" style="max-width:240px">` +
       `<button type="button" id="torrent-add-file" class="btn">${esc(t("torrents.add.button"))}</button></div></div>` +
-      `<div class="card table-card"><table class="dl-table"><thead><tr>` +
-      `<th>${esc(t("torrents.col.name"))}</th><th>${esc(t("torrents.col.progress"))}</th>` +
-      `<th>${esc(t("torrents.col.speed"))}</th><th>${esc(t("torrents.col.actions"))}</th>` +
-      `</tr></thead><tbody id="torrents-body"></tbody></table></div>`;
+      `<div id="torrent-selection" class="selection-bar hidden">` +
+      `<span id="torrent-selected-count"></span><div class="inline">` +
+      `<button type="button" class="btn small" data-tbulk="resume">▶ ${esc(t("torrents.resume"))}</button>` +
+      `<button type="button" class="btn small" data-tbulk="pause">⏸ ${esc(t("torrents.pause"))}</button>` +
+      `<button type="button" class="btn small" data-tbulk="remove" title="${esc(t("torrents.action.remove_list.hint"))}">${esc(t("torrents.action.remove_list"))}</button>` +
+      `<button type="button" class="btn small danger" data-tbulk="delete" title="${esc(t("torrents.action.delete_file.hint"))}">${esc(t("torrents.action.delete_file"))}</button>` +
+      `</div></div></div>` +
+      `<div class="card table-card dl-list-card"><table class="dl-table"><thead><tr>` +
+      `<th class="dl-check"><input type="checkbox" id="torrent-select-all" title="${esc(t("torrents.select_all"))}"></th>` +
+      `<th>${esc(t("torrents.col.name"))}</th><th>${esc(t("torrents.col.size"))}</th><th>${esc(t("torrents.col.status"))}</th>` +
+      `<th>${esc(t("torrents.col.speed"))}</th><th>${esc(t("torrents.col.eta"))}</th><th>${esc(t("torrents.col.added"))}</th><th>${esc(t("torrents.col.actions"))}</th>` +
+      `</tr></thead><tbody id="torrents-body"></tbody></table>` +
+      `<div class="list-footer"><span id="torrents-footer-count"></span><span id="torrents-footer-speed"></span></div></div>`;
+    document.getElementById("torrent-add-toggle").addEventListener("click", () => {
+      state.trAddOpen = !state.trAddOpen;
+      document.getElementById("torrent-add-toggle").classList.toggle("active", state.trAddOpen);
+      document.getElementById("torrent-add-form").classList.toggle("hidden", !state.trAddOpen);
+    });
     document.getElementById("torrent-add-magnet").addEventListener("click", addTorrentMagnet);
     document.getElementById("torrent-magnet").addEventListener("keydown", (event) => {
       if (event.key === "Enter") addTorrentMagnet();
     });
     document.getElementById("torrent-add-file").addEventListener("click", addTorrentFile);
+    document.getElementById("torrent-start-all").addEventListener("click", () => torrentsAction("resume_all", ""));
+    document.getElementById("torrent-stop-queue").addEventListener("click", () => torrentsAction("pause_all", ""));
+    document.getElementById("torrent-stop-all").addEventListener("click", () => torrentsAction("pause_all", ""));
+    document.getElementById("torrent-open").addEventListener("click", () => runAction("dl.open_folder", t("torrents.toolbar.open_folder"), false));
+    document.getElementById("torrent-settings").addEventListener("click", () => openSection("settings"));
+    document.getElementById("torrent-select-all").addEventListener("change", (event) => {
+      const items = (state.data && state.data.torrents) || [];
+      state.trSel.clear();
+      if (event.target.checked) items.forEach((item) => state.trSel.add(String(item.id)));
+      renderTorrents();
+    });
+    panel.querySelectorAll("button[data-tbulk]").forEach((button) => {
+      button.addEventListener("click", () => torrentsBulk(button.dataset.tbulk));
+    });
     renderTorrents();
   } else if (section === "terminal") {
     panel.innerHTML = `<h1>${esc(t("terminal.title"))}</h1><p class="sub">${esc(t("web.terminal.sub"))}</p>` +
@@ -598,12 +656,59 @@ function humanSpeed(value) {
   return `${(speed / (1024 * 1024)).toFixed(2)} Mo/s`;
 }
 
-function kindIcon(item) {
-  const kind = item.kind || "http";
-  if (kind === "video") return item.quality === "audio" ? "🎵" : "🎬";
-  if (kind === "ftp") return "🌐";
-  if (item.site && item.site.indexOf(".") !== -1) return "🌐";
-  return "📄";
+function humanEta(seconds) {
+  const total = Number(seconds);
+  if (!isFinite(total) || total <= 0) return "—";
+  if (total < 60) return `${Math.round(total)} s`;
+  if (total < 3600) return `${Math.floor(total / 60)} m ${Math.round(total % 60)} s`;
+  return `${Math.floor(total / 3600)} h ${Math.floor((total % 3600) / 60)} m`;
+}
+
+function timeAgo(stamp) {
+  const value = Number(stamp || 0);
+  if (!value) return "—";
+  const minutes = Math.floor(Math.max(0, Date.now() - value * 1000) / 60000);
+  if (minutes < 1) return t("time.just_now");
+  if (minutes < 60) return t("time.minutes", { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t("time.hours", { count: hours });
+  return t("time.days", { count: Math.floor(hours / 24) });
+}
+
+const FILE_TYPES = {
+  apps: ["apk", "exe", "msi", "deb", "rpm", "appimage", "pkg", "run", "dmg", "flatpak"],
+  music: ["mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma"],
+  video: ["mp4", "mkv", "webm", "avi", "mov", "ts", "m2ts", "flv", "wmv", "mpg", "mpeg"],
+  image: ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "tiff"],
+  document: ["pdf", "doc", "docx", "txt", "md", "odt", "rtf", "xls", "xlsx", "csv", "ppt", "pptx", "epub"],
+  archive: ["zip", "rar", "7z", "tar", "gz", "bz2", "xz", "iso"],
+};
+
+const TYPE_ICONS = {
+  apps: "📦", music: "🎵", video: "🎬", image: "🖼️", document: "📄",
+  archive: "🗜️", web: "🌐", ftp: "⇄", torrent: "⚡", other: "📁",
+};
+
+function fileType(item) {
+  const name = String(item.name || "");
+  const ext = name.indexOf(".") !== -1 ? name.split(".").pop().toLowerCase() : "";
+  if (item.kind === "ftp") return "ftp";
+  if (item.kind === "video") {
+    if (item.quality === "audio") return "music";
+    for (const [type, exts] of Object.entries(FILE_TYPES)) {
+      if (exts.includes(ext)) return type;
+    }
+    return "video";
+  }
+  for (const [type, exts] of Object.entries(FILE_TYPES)) {
+    if (exts.includes(ext)) return type;
+  }
+  if (item.site && String(item.site).indexOf(".") !== -1) return "web";
+  return "other";
+}
+
+function typeLabel(type) {
+  return t("downloads.type." + type);
 }
 
 const KIND_CHOICES = [
@@ -638,7 +743,7 @@ async function addDownload() {
 
 async function downloadsAction(action, id) {
   try {
-    const body = action === "clear" ? {} : { id };
+    const body = (action === "clear" || action === "cancel_all") ? {} : { id };
     await api("/api/downloads/" + action, { method: "POST", body });
     await refreshState(false);
   } catch (err) {
@@ -646,49 +751,125 @@ async function downloadsAction(action, id) {
   }
 }
 
+function findDownload(id) {
+  return ((state.data && state.data.downloads) || []).find((item) => item.id === id) || null;
+}
+
+async function removeDownload(id) {
+  try {
+    await api("/api/downloads/remove", { method: "POST", body: { id } });
+    state.dlSel.delete(id);
+    toast(t("downloads.removed_list"));
+    await refreshState(false);
+  } catch (err) { toast(err.message); }
+}
+
+async function deleteDownload(id) {
+  const item = findDownload(id);
+  if (!item) return;
+  if (!window.confirm(t("downloads.confirm.delete.sub", { name: item.name }))) return;
+  try {
+    await api("/api/downloads/delete", { method: "POST", body: { id } });
+    state.dlSel.delete(id);
+    toast(t("downloads.deleted"));
+    await refreshState(false);
+  } catch (err) { toast(err.message); }
+}
+
+async function downloadsBulk(action) {
+  const items = ((state.data && state.data.downloads) || []).filter((item) => state.dlSel.has(item.id));
+  if (!items.length) return;
+  if (action === "delete" && !window.confirm(t("downloads.confirm.delete"))) return;
+  try {
+    for (const item of items) {
+      await api("/api/downloads/" + action, { method: "POST", body: { id: item.id } });
+      if (action === "remove" || action === "delete") state.dlSel.delete(item.id);
+    }
+    if (action === "remove") toast(t("downloads.removed_list"));
+    else if (action === "delete") toast(t("downloads.deleted"));
+    await refreshState(false);
+  } catch (err) { toast(err.message); }
+}
+
 function renderDownloads() {
   const body = document.getElementById("downloads-body");
   if (!body) return;
   const items = (state.data && state.data.downloads) || [];
   const stats = (state.data && state.data.download_stats) || {};
-  setText("stat-speed", humanSpeed(stats.speed));
-  setText("stat-active", t("downloads.stats.active.value", { active: stats.active || 0, queued: stats.queued || 0 }));
-  setText("stat-done", String(stats.done || 0));
-  setText("stat-received", humanSize(stats.received));
-  setText("stat-total", humanSize(stats.total));
+  const known = new Set(items.map((item) => item.id));
+  for (const id of Array.from(state.dlSel)) {
+    if (!known.has(id)) state.dlSel.delete(id);
+  }
+  setText("downloads-footer-count", t("downloads.footer.items", { count: items.length }));
+  setText("downloads-footer-speed", "⬇ " + t("downloads.footer.speed", { speed: humanSpeed(stats.speed) }));
+  const selBar = document.getElementById("downloads-selection");
+  if (selBar) {
+    selBar.classList.toggle("hidden", state.dlSel.size === 0);
+    setText("downloads-selected-count", t("downloads.selected", { count: state.dlSel.size }));
+  }
+  const selectAll = document.getElementById("downloads-select-all");
+  if (selectAll) {
+    selectAll.checked = items.length > 0 && state.dlSel.size === items.length;
+    selectAll.indeterminate = state.dlSel.size > 0 && state.dlSel.size < items.length;
+    selectAll.disabled = items.length === 0;
+  }
   if (!items.length) {
-    body.innerHTML = `<tr><td colspan="4" class="empty-cell">${esc(t("downloads.empty.sub"))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="empty-cell">${esc(t("downloads.empty.sub"))}</td></tr>`;
     return;
   }
   body.innerHTML = items.map((item) => {
     const status = item.status || "queued";
     const received = Number(item.received || 0);
     const total = Number(item.total || 0);
-    const percent = total ? Math.min(100, Math.round((received / total) * 100)) : 0;
-    const icon = kindIcon(item);
-    const statusText = t(STATUS_KEYS[status] || "downloads.status.queued");
-    const meta = [statusText, item.site, item.error].filter(Boolean).join(" · ");
-    const size = total ? `${humanSize(received)} / ${humanSize(total)}` : (received ? humanSize(received) : "—");
-    const speed = status === "running" || status === "queued" ? humanSpeed(item.speed) : "—";
+    const progress = Number(item.progress != null ? item.progress : (total ? received / total : 0));
+    const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+    const type = fileType(item);
+    const selected = state.dlSel.has(item.id);
+    const statusText = status === "queued" ? t("downloads.status.added") : t(STATUS_KEYS[status] || "downloads.status.added");
+    const showBar = status === "running" || status === "paused" || status === "error";
+    const statusHead = showBar ? t("downloads.status.percent", { percent, status: statusText }) : statusText;
+    const speed = status === "running" ? humanSpeed(item.speed) : "—";
+    const eta = (status === "running" && item.eta) ? t("downloads.eta.left", { eta: humanEta(item.eta) }) : "—";
+    const size = total ? humanSize(total) : (received ? humanSize(received) : "—");
     let buttons = "";
     if (status === "running" || status === "queued") {
-      buttons = `<button type="button" class="btn small" title="${esc(t("downloads.pause"))}" data-dl="pause" data-id="${item.id}">⏸</button>` +
-        `<button type="button" class="btn small danger" title="${esc(t("downloads.cancel"))}" data-dl="cancel" data-id="${item.id}">⏹</button>`;
-    } else if (status === "paused" || status === "error" || status === "cancelled") {
-      buttons = `<button type="button" class="btn small primary" title="${esc(t("downloads.resume"))}" data-dl="resume" data-id="${item.id}">▶</button>` +
-        `<button type="button" class="btn small" title="${esc(t("downloads.remove"))}" data-dl="remove" data-id="${item.id}">🗑</button>`;
+      buttons = `<button type="button" class="btn small icon-btn" title="${esc(t("downloads.pause"))}" data-dl="pause" data-id="${item.id}">⏸</button>` +
+        `<button type="button" class="btn small icon-btn danger" title="${esc(t("downloads.cancel"))}" data-dl="cancel" data-id="${item.id}">⏹</button>`;
     } else if (status === "done") {
-      buttons = `<button type="button" class="btn small" title="${esc(t("downloads.remove"))}" data-dl="remove" data-id="${item.id}">🗑</button>`;
+      buttons = `<button type="button" class="btn small icon-btn" data-dl="folder" data-id="${item.id}" title="${esc(t("downloads.open_folder"))}">📂</button>` +
+        `<button type="button" class="btn small" data-dl="remove" data-id="${item.id}" title="${esc(t("downloads.action.remove_list.hint"))}">${esc(t("downloads.btn.remove"))}</button>` +
+        `<button type="button" class="btn small danger" data-dl="delete" data-id="${item.id}" title="${esc(t("downloads.action.delete_file.hint"))}">${esc(t("downloads.btn.delete"))}</button>`;
+    } else {
+      buttons = `<button type="button" class="btn small primary icon-btn" title="${esc(t("downloads.resume"))}" data-dl="resume" data-id="${item.id}">▶</button>` +
+        `<button type="button" class="btn small" data-dl="remove" data-id="${item.id}" title="${esc(t("downloads.action.remove_list.hint"))}">${esc(t("downloads.btn.remove"))}</button>`;
     }
-    return `<tr>` +
-      `<td class="dl-name"><span class="dl-icon">${icon}</span><div><strong>${esc(item.name)}</strong><small>${esc(meta)}</small></div></td>` +
-      `<td class="dl-progress"><div class="progress"><span style="width:${percent}%"></span></div><small>${esc(size)}</small></td>` +
+    return `<tr class="${selected ? "selected" : ""}">` +
+      `<td class="dl-check"><input type="checkbox" data-dl-check="${item.id}" ${selected ? "checked" : ""}></td>` +
+      `<td class="dl-name"><span class="dl-icon type-${type}">${TYPE_ICONS[type] || TYPE_ICONS.other}</span><div><strong title="${esc(item.name)}">${esc(item.name)}</strong><small>${esc(typeLabel(type))}${item.site ? " · " + esc(item.site) : ""}</small></div></td>` +
+      `<td class="dl-size">${esc(size)}</td>` +
+      `<td class="dl-status"><div class="status-head">${esc(statusHead)}</div>${showBar ? `<div class="progress ${esc(status)}"><span style="width:${percent}%"></span></div>` : ""}${item.error ? `<small class="dl-error">${esc(item.error)}</small>` : ""}</td>` +
       `<td class="dl-speed">${esc(speed)}</td>` +
+      `<td class="dl-eta">${esc(eta)}</td>` +
+      `<td class="dl-added">${esc(timeAgo(item.created))}</td>` +
       `<td class="dl-actions"><div class="inline">${buttons}</div></td>` +
       `</tr>`;
   }).join("");
   body.querySelectorAll("button[data-dl]").forEach((button) => {
-    button.addEventListener("click", () => downloadsAction(button.dataset.dl, parseInt(button.dataset.id, 10)));
+    button.addEventListener("click", () => {
+      const action = button.dataset.dl;
+      const id = parseInt(button.dataset.id, 10);
+      if (action === "remove") removeDownload(id);
+      else if (action === "delete") deleteDownload(id);
+      else if (action === "folder") runAction("dl.open_folder", t("downloads.open_folder"), false);
+      else downloadsAction(action, id);
+    });
+  });
+  body.querySelectorAll("input[data-dl-check]").forEach((box) => {
+    box.addEventListener("change", () => {
+      const id = parseInt(box.dataset.dlCheck, 10);
+      if (box.checked) state.dlSel.add(id); else state.dlSel.delete(id);
+      renderDownloads();
+    });
   });
 }
 
@@ -982,45 +1163,129 @@ function renderTorrents() {
   const available = caps.libtorrent !== false;
   const notice = document.getElementById("torrent-unavailable");
   if (notice) notice.classList.toggle("hidden", available);
-  ["torrent-magnet", "torrent-path", "torrent-file", "torrent-add-magnet", "torrent-add-file"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.disabled = !available;
-  });
+  if (state.trAddOpen) {
+    ["torrent-magnet", "torrent-path", "torrent-file", "torrent-add-magnet", "torrent-add-file"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !available;
+    });
+  }
   const items = (state.data && state.data.torrents) || [];
   const stats = (state.data && state.data.torrent_stats) || {};
-  setText("torrent-stat-down", humanSpeed(stats.down_speed));
-  setText("torrent-stat-up", humanSpeed(stats.up_speed));
-  setText("torrent-stat-active", String(stats.active || 0));
-  setText("torrent-stat-total", String(stats.total || 0));
+  const known = new Set(items.map((item) => String(item.id)));
+  for (const id of Array.from(state.trSel)) {
+    if (!known.has(id)) state.trSel.delete(id);
+  }
+  setText("torrents-footer-count", t("torrents.footer.items", { count: items.length }));
+  setText("torrents-footer-speed", "⬇ " + t("torrents.footer.speed", { speed: humanSpeed(stats.down_speed) }) + " · ⬆ " + humanSpeed(stats.up_speed));
+  const selBar = document.getElementById("torrent-selection");
+  if (selBar) {
+    selBar.classList.toggle("hidden", state.trSel.size === 0);
+    setText("torrent-selected-count", t("torrents.selected", { count: state.trSel.size }));
+  }
+  const selectAll = document.getElementById("torrent-select-all");
+  if (selectAll) {
+    selectAll.checked = items.length > 0 && state.trSel.size === items.length;
+    selectAll.indeterminate = state.trSel.size > 0 && state.trSel.size < items.length;
+    selectAll.disabled = items.length === 0;
+  }
   if (!items.length) {
-    body.innerHTML = `<tr><td colspan="4" class="empty-cell">${esc(t("torrents.empty"))}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="empty-cell">${esc(t("torrents.empty"))}</td></tr>`;
     return;
   }
   body.innerHTML = items.map((item) => {
     const status = item.status || "downloading";
-    const progress = Math.round(Number(item.progress || 0) * 100);
+    const progress = Number(item.progress || 0);
+    const percent = Math.round(Math.min(1, Math.max(0, progress)) * 100);
     const statusText = t(TORRENT_STATUS_KEYS[status] || "torrents.status.downloading");
-    const meta = [statusText, item.peers ? t("torrents.peers", { count: item.peers }) : "", item.error].filter(Boolean).join(" · ");
+    const showBar = status === "downloading" || status === "paused" || status === "checking" || status === "error";
+    const statusHead = showBar ? t("downloads.status.percent", { percent, status: statusText }) : statusText;
+    let type = fileType({ name: item.name, kind: "torrent" });
+    if (type === "other" || type === "web") type = "torrent";
+    const selected = state.trSel.has(String(item.id));
     const speed = status === "seeding" ? humanSpeed(item.up_speed) : (status === "downloading" ? humanSpeed(item.down_speed) : "—");
+    const eta = (status === "downloading" && item.eta) ? t("downloads.eta.left", { eta: humanEta(item.eta) }) : "—";
+    const size = Number(item.total) ? humanSize(item.total) : humanSize(item.received);
+    const meta = [t("torrents.type"), item.peers ? t("torrents.peers", { count: item.peers }) : ""].filter(Boolean).join(" · ");
+    const id = esc(item.id);
     const toggle = status === "paused"
-      ? `<button type="button" class="btn small primary" data-tr="resume" data-id="${esc(item.id)}">▶</button>`
-      : `<button type="button" class="btn small" data-tr="pause" data-id="${esc(item.id)}">⏸</button>`;
-    return `<tr>` +
-      `<td class="dl-name"><span class="dl-icon">⚡</span><div><strong>${esc(item.name)}</strong><small>${esc(meta)}</small></div></td>` +
-      `<td class="dl-progress"><div class="progress"><span style="width:${progress}%"></span></div><small>${esc(humanSize(item.received))} / ${esc(humanSize(item.total))}</small></td>` +
+      ? `<button type="button" class="btn small primary icon-btn" title="${esc(t("torrents.resume"))}" data-tr="resume" data-id="${id}">▶</button>`
+      : `<button type="button" class="btn small icon-btn" title="${esc(t("torrents.pause"))}" data-tr="pause" data-id="${id}">⏸</button>`;
+    const buttons = toggle +
+      `<button type="button" class="btn small" data-tr="remove" data-id="${id}" title="${esc(t("torrents.action.remove_list.hint"))}">${esc(t("torrents.btn.remove"))}</button>` +
+      `<button type="button" class="btn small danger" data-tr="delete" data-id="${id}" title="${esc(t("torrents.action.delete_file.hint"))}">${esc(t("torrents.btn.delete"))}</button>`;
+    return `<tr class="${selected ? "selected" : ""}">` +
+      `<td class="dl-check"><input type="checkbox" data-tr-check="${id}" ${selected ? "checked" : ""}></td>` +
+      `<td class="dl-name"><span class="dl-icon type-${type}">${TYPE_ICONS[type] || TYPE_ICONS.torrent}</span><div><strong title="${esc(item.name)}">${esc(item.name)}</strong><small>${esc(meta)}</small></div></td>` +
+      `<td class="dl-size">${esc(size)}</td>` +
+      `<td class="dl-status"><div class="status-head">${esc(statusHead)}</div>${showBar ? `<div class="progress ${esc(status)}"><span style="width:${percent}%"></span></div>` : ""}${item.error ? `<small class="dl-error">${esc(item.error)}</small>` : ""}</td>` +
       `<td class="dl-speed">${esc(speed)}</td>` +
-      `<td class="dl-actions"><div class="inline">${toggle}` +
-      `<button type="button" class="btn small" data-tr="remove" data-id="${esc(item.id)}">🗑</button></div></td>` +
+      `<td class="dl-eta">${esc(eta)}</td>` +
+      `<td class="dl-added">${esc(timeAgo(item.created))}</td>` +
+      `<td class="dl-actions"><div class="inline">${buttons}</div></td>` +
       `</tr>`;
   }).join("");
   body.querySelectorAll("button[data-tr]").forEach((button) => {
-    button.addEventListener("click", () => torrentAction(button.dataset.tr, button.dataset.id));
+    button.addEventListener("click", () => {
+      const action = button.dataset.tr;
+      const id = button.dataset.id;
+      if (action === "remove") removeTorrent(id);
+      else if (action === "delete") deleteTorrent(id);
+      else torrentsAction(action, id);
+    });
+  });
+  body.querySelectorAll("input[data-tr-check]").forEach((box) => {
+    box.addEventListener("change", () => {
+      const id = String(box.dataset.trCheck);
+      if (box.checked) state.trSel.add(id); else state.trSel.delete(id);
+      renderTorrents();
+    });
   });
 }
 
-async function torrentAction(action, id) {
+async function torrentsAction(action, id) {
   try {
-    await api("/api/torrents/" + action, { method: "POST", body: { id } });
+    const body = id ? { id } : {};
+    await api("/api/torrents/" + action, { method: "POST", body });
+    await refreshState(false);
+  } catch (err) { toast(err.message); }
+}
+
+async function removeTorrent(id) {
+  try {
+    await api("/api/torrents/remove", { method: "POST", body: { id } });
+    state.trSel.delete(String(id));
+    toast(t("torrents.removed_list"));
+    await refreshState(false);
+  } catch (err) { toast(err.message); }
+}
+
+async function deleteTorrent(id) {
+  const item = ((state.data && state.data.torrents) || []).find((entry) => String(entry.id) === String(id));
+  const name = item ? item.name : "";
+  if (!window.confirm(t("torrents.confirm.delete.sub", { name }))) return;
+  try {
+    await api("/api/torrents/delete", { method: "POST", body: { id } });
+    state.trSel.delete(String(id));
+    toast(t("torrents.deleted"));
+    await refreshState(false);
+  } catch (err) { toast(err.message); }
+}
+
+async function torrentsBulk(action) {
+  const items = ((state.data && state.data.torrents) || []).filter((item) => state.trSel.has(String(item.id)));
+  if (!items.length) return;
+  if (action === "pause" || action === "resume") {
+    await torrentsAction(action + "_all", "");
+    return;
+  }
+  if (action === "delete" && !window.confirm(t("torrents.confirm.delete"))) return;
+  try {
+    for (const item of items) {
+      const endpoint = action === "delete" ? "delete" : "remove";
+      await api("/api/torrents/" + endpoint, { method: "POST", body: { id: item.id } });
+      state.trSel.delete(String(item.id));
+    }
+    toast(action === "delete" ? t("torrents.deleted") : t("torrents.removed_list"));
     await refreshState(false);
   } catch (err) { toast(err.message); }
 }
