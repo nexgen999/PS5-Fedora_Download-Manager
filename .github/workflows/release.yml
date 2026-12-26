@@ -79,16 +79,17 @@ jobs:
 
       - name: Badge de version des README
         run: |
-          set -euo pipefail
           VERSION="${{ steps.version.outputs.version }}"
-          sed -i -E "s|version-[0-9][^-]*-blue|version-${VERSION}-blue|g" README.md README_en.md
-          if ! git diff --quiet -- README.md README_en.md; then
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add README.md README_en.md
-            git commit -m "chore: badge de version $VERSION"
-            git push origin "HEAD:main" || echo "Pousse du badge ignorée."
+          sed -i -E "s|version-[0-9][^-]*-blue|version-${VERSION}-blue|g" README.md README_en.md || true
+          if git diff --quiet -- README.md README_en.md; then
+            echo "Badge déjà à jour."
+            exit 0
           fi
+          git config user.name "github-actions[bot]" || true
+          git config user.email "github-actions[bot]@users.noreply.github.com" || true
+          git add README.md README_en.md
+          git commit -m "chore: badge de version $VERSION" || true
+          git push origin "HEAD:main" 2>/dev/null || echo "Pousse du badge ignorée."
 
       - name: Release GitHub
         env:
