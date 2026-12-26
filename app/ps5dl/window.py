@@ -13,6 +13,7 @@ from .controller import ActionError  # noqa: E402
 from .pages.changelog import ChangelogPage  # noqa: E402
 from .pages.downloads import DownloadsPage  # noqa: E402
 from .pages.ftp_page import FTPPage  # noqa: E402
+from .pages.git_page import GitPage  # noqa: E402
 from .pages.history_page import HistoryPage  # noqa: E402
 from .pages.home import HomePage  # noqa: E402
 from .pages.image_page import ImagePage  # noqa: E402
@@ -25,6 +26,7 @@ NAV_ENTRIES = (
     ("home", "go-home-symbolic", "nav.home"),
     ("downloads", "folder-download-symbolic", "nav.downloads"),
     ("ftp", "network-workgroup-symbolic", "nav.ftp"),
+    ("git", "insert-link-symbolic", "nav.git"),
     ("torrent", "folder-remote-symbolic", "nav.torrent"),
     ("history", "document-open-recent-symbolic", "nav.history"),
 )
@@ -161,6 +163,7 @@ class MainWindow(Adw.ApplicationWindow):
             "home": HomePage(self),
             "downloads": DownloadsPage(self),
             "ftp": FTPPage(self),
+            "git": GitPage(self),
             "torrent": TorrentPage(self),
             "history": HistoryPage(self),
         }
@@ -338,8 +341,10 @@ class MainWindow(Adw.ApplicationWindow):
                 ftp_page = self.pages.get("ftp")
                 if ftp_page is not None and self._current_tag == "ftp":
                     ftp_page._reload_sites(keep=ftp_page._site_id)
-            elif kind == "restart":
-                self.app.restart_app()
+            elif kind == "git":
+                git_page = self.pages.get("git")
+                if git_page is not None:
+                    git_page.refresh()
             elif kind == "uninstall":
                 if payload and payload.get("ok"):
                     self.app.quit()

@@ -6,6 +6,50 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.8 — 2026-12-26
+
+### Git repositories: new menu in the app and the web page
+
+- **Git menu** in the GTK sidebar **and** in the web page: each repository
+  has its own **custom icon** (emoji) and a **server badge** (🐙 GitHub,
+  🦊 GitLab, 🍵 Gitea, 🛠️ Forgejo).
+- **GitHub, GitLab, Gitea and Forgejo repositories** (automatic detection
+  from the address, self-hosted hosts accepted: Gitea, Forgejo, GitLab,
+  GitHub Enterprise). Fully **editable repositories**: address, server, host,
+  name, description, icon, colour, category, favourite; **duplicate**,
+  **delete** (after confirmation), **move** to another category ("Move to"
+  submenu), copy the link or the `git clone` command, open on the server,
+  refresh one repository or **refresh all**.
+- **Releases and assets**: releases window (notes, date, "Latest" badge,
+  pre-release), **download of the chosen asset** through the download manager
+  (the server token is passed to the download for private repositories),
+  copy an asset link, local release cache kept when the network fails (clear
+  messages: 401, 403, rate limit…).
+- **Categories and subcategories**: unlimited tree, icon and colour, create,
+  edit, delete (repositories and subcategories move up to the parent
+  category), category filter that includes subcategories, guided move
+  submenu, safeguards (duplicates, cycles forbidden).
+- **Three views**: tiles, compact list and table (remembered on the web
+  page), **search**, **server** filter, favourites, "No category".
+- **Access tokens per server and per host**: add, edit (keep the existing
+  token), **test** (real request to the server), delete, masked display
+  (`••••1234`), stored locally with mode 600
+  (`~/.local/state/ps5-download-manager/git_repos.json`), never sent back to
+  the web page. A token lifts request limits and opens private repositories.
+- Interface: category sidebar, popup menus with submenus (right-click,
+  Enter / Esc keys), animated windows, dark mode, RTL, mobile; dashboard
+  with the **Git repositories** row and a quick button.
+- All 13 languages completed (new `git.*`, `nav.git` keys).
+
+### Fix: app started twice after an update
+
+- The automatic update restarted the app **twice**: the restart request was
+  handled both by the application and by the main window. Only one restart
+  is now requested and `restart_app()` is idempotent (a double call restarts
+  only once).
+- The "restart automatically" option is respected: when disabled, a message
+  simply asks to restart the app by hand.
+
 ## 0.0.7 — 2026-12-26
 
 ### FTP: the same new interface in the application window

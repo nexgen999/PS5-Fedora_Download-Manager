@@ -109,6 +109,99 @@ TERMINAL_CSS = """
 .ps5-ftp-empty-art {
   font-size: 40px;
 }
+.ps5-git-icon {
+  border-radius: 12px;
+}
+.ps5-git-icon.small {
+  border-radius: 9px;
+}
+.ps5-git-empty-art {
+  font-size: 44px;
+  color: @accent_color;
+}
+.ps5-git-tag {
+  padding: 1px 8px;
+  border-radius: 7px;
+  background-color: alpha(@accent_bg_color, 0.16);
+  color: @accent_color;
+  font-family: "DejaVu Sans Mono", monospace;
+  font-weight: 600;
+}
+.ps5-git-card {
+  padding: 14px;
+}
+.ps5-git-release {
+  padding: 14px;
+}
+.ps5-git-row {
+  padding: 8px 10px;
+}
+.ps5-git-notes {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background-color: alpha(currentColor, 0.05);
+}
+.ps5-git-asset {
+  padding: 6px 8px;
+  border-radius: 9px;
+  background-color: alpha(currentColor, 0.05);
+}
+.ps5-git-error {
+  color: @error_color;
+}
+.ps5-git-side {
+  padding: 6px 8px;
+  font-weight: 400;
+}
+.ps5-git-side.active {
+  background-color: alpha(@accent_bg_color, 0.16);
+  color: @accent_color;
+  font-weight: 600;
+}
+.ps5-git-side-icon {
+  font-size: 15px;
+}
+.ps5-git-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+.ps5-git-chip.active {
+  background-color: alpha(@accent_bg_color, 0.18);
+  color: @accent_color;
+  font-weight: 600;
+}
+.ps5-git-provider {
+  font-weight: 600;
+}
+.ps5-git-provider.p-github {
+  background-color: alpha(#24292f, 0.12);
+}
+.ps5-git-provider.p-gitlab {
+  background-color: alpha(#e24329, 0.16);
+  color: #c2371f;
+}
+.ps5-git-provider.p-gitea {
+  background-color: alpha(#2f9e44, 0.16);
+  color: #237a35;
+}
+.ps5-git-provider.p-forgejo {
+  background-color: alpha(#6b46d6, 0.16);
+  color: #5a3ac0;
+}
+.ps5-git-cat {
+  background-color: alpha(@accent_bg_color, 0.12);
+}
+.ps5-git-pin {
+  color: @warning_color;
+  font-weight: 700;
+}
+.ps5-git-kept {
+  color: @accent_color;
+}
+.ps5-git-star {
+  color: @warning_color;
+  font-weight: 700;
+}
 """
 
 

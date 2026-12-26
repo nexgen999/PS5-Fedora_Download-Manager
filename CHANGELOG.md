@@ -6,6 +6,52 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.8 — 26/12/2026
+
+### Dépôts Git : nouveau menu dans l'application et la page web
+
+- **Menu Git** dans la barre latérale de l'application GTK **et** dans la
+  page web : chaque dépôt porte son **icône personnalisable** (emoji) et une
+  **pastille du serveur** (🐙 GitHub, 🦊 GitLab, 🍵 Gitea, 🛠️ Forgejo).
+- **Dépôts GitHub, GitLab, Gitea et Forgejo** (détection automatique par
+  l'adresse, hôtes auto-hébergés acceptés : Gitea, Forgejo, GitLab, GitHub
+  Enterprise). Dépôts **entièrement modifiables** : adresse, serveur, hôte,
+  nom, description, icône, couleur, catégorie, favori ; **dupliquer**,
+  **supprimer** (après confirmation), **déplacer** de catégorie (sous-menu
+  « Déplacer vers »), copier le lien ou la commande `git clone`, ouvrir sur
+  le serveur, actualiser un dépôt ou **tout actualiser**.
+- **Releases et assets** : fenêtre des releases (notes, date, badge
+  « Dernière », pré-version), **téléchargement de l'asset choisi** via le
+  gestionnaire de téléchargements (le jeton du serveur est transmis au
+  téléchargement pour les dépôts privés), copie du lien d'un asset, cache
+  local des releases conservé si le réseau échoue (message clair : 401, 403,
+  limite de requêtes…).
+- **Catégories et sous-catégories** : arbre illimité, icône et couleur,
+  création, modification, suppression (les dépôts et sous-catégories
+  remontent dans la catégorie parente), filtre par catégorie qui inclut les
+  sous-catégories, déplacement guidé par sous-menu, garde-fous (doublons,
+  cycles interdits).
+- **Trois vues** : tuiles, liste compacte et tableau (mémorisé dans la page
+  web), **recherche**, filtre par **serveur**, favoris, « Sans catégorie ».
+- **Jetons d'accès par serveur et par hôte** : ajout, modification (garder le
+  jeton existant), **test** (connexion réelle au serveur), suppression,
+  affichage masqué (`••••1234`), stockage local en permissions 600
+  (`~/.local/state/ps5-download-manager/git_repos.json`), jamais renvoyé à la
+  page web. Un jeton lève les limites de requêtes et ouvre les dépôts privés.
+- Interface : barre latérale de catégories, menus popup avec sous-menus
+  (clic droit, touche Entrée / Échap), fenêtres animées, mode sombre, RTL,
+  mobile ; tableau de bord avec la ligne **Dépôts Git** et un bouton rapide.
+- 13 langues complétées (nouvelles clés `git.*`, `nav.git`).
+
+### Correction : double lancement après une mise à jour
+
+- La mise à jour automatique relançait l'application **deux fois** : la
+  demande de redémarrage était traitée à la fois par l'application et par la
+  fenêtre principale. Un seul redémarrage est maintenant demandé et
+  `restart_app()` est idempotent (un double appel ne relance qu'une fois).
+- L'option « relancer automatiquement » est respectée : désactivée, un
+  message demande simplement de relancer l'application à la main.
+
 ## 0.0.7 — 26/12/2026
 
 ### FTP : la même nouvelle interface dans la fenêtre de l'application

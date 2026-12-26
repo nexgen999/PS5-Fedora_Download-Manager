@@ -51,6 +51,7 @@ class Controller:
         self.restart_requested = False
         self.uninstalled = False
         self.ftp = None
+        self.git = None
         self.torrents = None
         self.downloads = DownloadManager(
             paths.DOWNLOADS_DIR,

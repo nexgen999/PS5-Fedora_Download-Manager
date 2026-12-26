@@ -3,7 +3,7 @@
 This guide completes the presentation in the [README](../../README_en.md).
 It is in English; the French version is in [docs/fr/guide.md](../fr/guide.md).
 
-Application version: **0.0.7**.
+Application version: **0.0.8**.
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ license. Never the documentation.
 
 - **RPM**: `ps5-download-manager-<version>.rpm` (or `-latest.rpm`) on GitHub
   releases. Install:
-  `sudo dnf install ./ps5-download-manager-0.0.7-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.8-1.fc41.noarch.rpm`.
 - **Light AppImage**: `ps5-download-manager-<version>-x86_64.AppImage`. Make it
   executable and run it. It contains the app and uses Python 3 and GTK 4 from
   the system; if a package is missing, the app installs it. If FUSE is not
@@ -82,7 +82,7 @@ license. Never the documentation.
 ### 4.1 Header
 
 - **Centre**: the app icon and title.
-- **Right**: the version (`v0.0.7`), the update button (arrow icon), the
+- **Right**: the version (`v0.0.8`), the update button (arrow icon), the
   terminal icon.
 
 ### 4.2 Sidebar
@@ -339,6 +339,53 @@ The ← icon at the top left goes back to the server list.
 Passwords are stored in `~/.local/state/ps5-download-manager/ftp_sites.json`
 (mode 600) and are never sent back to the web page. Direct `ftp://` addresses
 are still accepted in the download URL field.
+
+### Git repositories
+
+The **Git repositories** tab exists in the application window (sidebar) and
+on the web page. It follows releases of **GitHub**, **GitLab**, **Gitea** and
+**Forgejo** repositories, including on a self-hosted server (Gitea, Forgejo,
+GitLab, GitHub Enterprise): enter the full address
+(`https://github.com/owner/repo`, `git@…:…` or `host/group/repo`); the server
+is detected automatically — pick it by hand and fill the host for an unknown
+server.
+
+- **Add / edit a repository**: address, server, host, display name,
+  description, custom **icon** (emoji) and **colour**, category, favourite.
+  Each repository shows the **badge of its server** (🐙 GitHub, 🦊 GitLab,
+  🍵 Gitea, 🛠️ Forgejo) on its icon.
+- **Actions** (⋯ menu, right-click or Enter / Esc keys): Releases, Refresh,
+  Open on the server, Copy link, Copy `git clone` command, Add / remove
+  favourite, **Move to** (category submenu), Edit, Duplicate, Delete (after
+  confirmation).
+- **Releases and assets**: the releases window shows the tag, name, date,
+  "Latest" and "Pre-release" badges, notes and the asset list (size, download
+  count). **Download** adds the chosen asset to the download manager; **📋**
+  copies its link; ⟳ reloads releases from the server.
+- **Categories and subcategories**: **Manage categories** button or ＋ in
+  the sidebar. Unlimited tree, name, icon, colour, parent category. Deleting
+  a category moves its repositories and subcategories up into the parent
+  category. Duplicate names and cycles are refused. A category filter
+  includes its subcategories; "All", "Favourites" and "No category" are
+  always available.
+- **Views**: **tiles**, compact **list** and **table** (Repository, Server,
+  Category, Latest release, Assets, Actions). The web page remembers the
+  chosen view. Search (name, path, description, category, server, language,
+  latest tag) and server filter.
+- **Access tokens**: **Tokens** button. One token per server and per host
+  (empty host = all hosts of the server) lifts request limits (60 requests per
+  hour without a token on GitHub) and gives access to private repositories.
+  Add, edit without retyping the token (empty = keep), **Test the token**
+  (real request: "Token valid: login" or error message), delete. The token is
+  shown masked (`••••1234`), stored locally in
+  `~/.local/state/ps5-download-manager/git_repos.json` (mode 600) and is
+  **never sent back** to the web page.
+- **Refresh** one repository or **Refresh all** reloads releases; on a
+  network failure the last cache is kept and the message explains why (401
+  token refused, 403 forbidden, 404 repository not found, rate limit…).
+- Shortcuts: **Enter** opens the releases of the selected repository,
+  **Esc** closes the menu or window. The dashboard shows the repository count
+  and a quick button to the page.
 
 ### Torrents
 

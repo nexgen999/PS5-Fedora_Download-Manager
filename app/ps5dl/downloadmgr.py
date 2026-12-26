@@ -13,7 +13,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from . import deps, ftp, i18n, paths, torrents, video
+from . import deps, ftp, git, i18n, paths, torrents, video
 
 DL_SCHEMA = [
     # ------------------------------------------------------------- application
@@ -279,6 +279,10 @@ def register(controller) -> None:
         passive=bool(controller.config.get("dl_ftp_passive")),
         timeout=int(controller.config.get("dl_ftp_timeout") or 30),
     )
+    controller.git = git.GitManager(
+        state_file=paths.STATE_HOME / "git_repos.json",
+        on_change=lambda: controller.emit("git", None),
+    )
     controller.torrents = torrents.TorrentManager(
         downloads.directory,
         state_file=paths.STATE_HOME / "torrents.json",
@@ -361,6 +365,7 @@ def register(controller) -> None:
             "torrents": controller.torrents.to_list() if controller.torrents is not None else [],
             "torrent_stats": torrent_stats,
             "ftp_sites": controller.ftp.sites() if controller.ftp is not None else [],
+            "git": controller.git.summary() if controller.git is not None else {},
             "history": downloads.history_list()[:20],
             "capabilities": {
                 "yt_dlp": video.available(),
@@ -380,6 +385,7 @@ def register(controller) -> None:
             "speed_limit": downloads.speed_limit_kbps,
             "torrents": torrent_stats.get("total", 0),
             "ftp_sites": len(top["ftp_sites"]),
+            "git_repos": int((top.get("git") or {}).get("repos", 0)),
         }
         return {"state": summary, "top": top}
 

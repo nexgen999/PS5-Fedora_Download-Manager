@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.7**.
+Version de l'application : **0.0.8**.
 
 ## 1. Présentation
 
@@ -52,7 +52,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.7-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.8-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -85,7 +85,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.7`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.8`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -358,6 +358,55 @@ Les mots de passe sont enregistrés dans
 `~/.local/state/ps5-download-manager/ftp_sites.json` (permissions 600) et ne
 sont jamais renvoyés à la page web. Les adresses `ftp://` directes restent
 acceptées dans le champ d'ajout des téléchargements.
+
+### Dépôts Git
+
+L'onglet **Dépôts Git** existe dans la fenêtre de l'application (barre
+latérale) et dans la page web. Il suit les releases de dépôts **GitHub**,
+**GitLab**, **Gitea** et **Forgejo**, y compris sur un serveur auto-hébergé
+(Gitea, Forgejo, GitLab, GitHub Enterprise) : saisis l'adresse complète
+(`https://github.com/proprietaire/depot`, `git@…:…` ou `hote/groupe/depot`),
+le serveur est détecté automatiquement — choisis-le à la main et indique
+l'hôte pour un serveur inconnu.
+
+- **Ajouter / modifier un dépôt** : adresse, serveur, hôte, nom affiché,
+  description, **icône** (emoji) et **couleur** personnalisables, catégorie,
+  favori. Chaque dépôt affiche la **pastille de son serveur** (🐙 GitHub,
+  🦊 GitLab, 🍵 Gitea, 🛠️ Forgejo) sur son icône.
+- **Actions** (menu ⋯, clic droit ou touche Entrée / Échap) : Releases,
+  Actualiser, Ouvrir sur le serveur, Copier le lien, Copier la commande
+  `git clone`, Ajouter / retirer des favoris, **Déplacer vers** (sous-menu des
+  catégories), Modifier, Dupliquer, Supprimer (après confirmation).
+- **Releases et assets** : la fenêtre des releases montre le tag, le nom, la
+  date, le badge « Dernière », « Pré-version », les notes et la liste des
+  assets (taille, nombre de téléchargements). **Télécharger** ajoute l'asset
+  choisi au gestionnaire de téléchargements ; **📋** copie son lien ; ⟳
+  recharge les releases depuis le serveur.
+- **Catégories et sous-catégories** : bouton **Gérer les catégories** ou ＋
+  dans la barre latérale. Arbre illimité, nom, icône, couleur, catégorie
+  parente. Supprimer une catégorie remonte ses dépôts et sous-catégories dans
+  la catégorie parente. Les doublons de nom et les cycles sont refusés. Le
+  filtre d'une catégorie inclut ses sous-catégories ; « Tous », « Favoris » et
+  « Sans catégorie » sont toujours disponibles.
+- **Vues** : **tuiles**, **liste** compacte et **tableau** (Dépôt, Serveur,
+  Catégorie, Dernière release, Assets, Actions). La page web mémorise la vue
+  choisie. Recherche (nom, chemin, description, catégorie, serveur, langage,
+  dernier tag) et filtre par serveur.
+- **Jetons d'accès** : bouton **Jetons**. Un jeton par serveur et par hôte
+  (hôte vide = tous les hôtes du serveur) lève les limites de requêtes (60
+  requêtes/heure sans jeton sur GitHub) et donne accès aux dépôts privés.
+  Ajout, modification sans ressaisir le jeton (vide = garder), **Tester le
+  jeton** (connexion réelle : « Jeton valide : identifiant » ou message
+  d'erreur), suppression. Le jeton est affiché masqué (`••••1234`), stocké
+  localement dans `~/.local/state/ps5-download-manager/git_repos.json`
+  (permissions 600) et n'est **jamais renvoyé** à la page web.
+- **Actualiser** un dépôt ou **Tout actualiser** recharge les releases ; en
+  cas d'échec réseau, le dernier cache est conservé et le message explique la
+  cause (401 jeton refusé, 403 accès interdit, 404 dépôt introuvable,
+  limite de requêtes atteinte…).
+- Raccourcis : **Entrée** ouvre les releases du dépôt sélectionné, **Échap**
+  ferme menu ou fenêtre. Le tableau de bord affiche le nombre de dépôts et un
+  bouton rapide vers la page.
 
 ### Torrents
 

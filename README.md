@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.7-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.8-blue">
   <img alt="licence" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -49,6 +49,19 @@ Fonctions propres à l'application :
   **chmod** (cases r/w/x ou code octal), envoyer / télécharger (fichiers et
   dossiers), créer un dossier, supprimer, copier le chemin. Les adresses
   `ftp://` directes marchent toujours.
+- **Dépôts Git** (fenêtre de l'application **et** page web) : nouveau menu
+  pour ajouter des dépôts **GitHub, GitLab, Gitea et Forgejo** (hôtes
+  auto-hébergés acceptés), avec icône personnalisable et pastille du serveur.
+  **Releases et assets** : voir les releases, le badge « Dernière », les notes,
+  puis **télécharger l'asset de son choix** (jeton transmis aux dépôts privés).
+  **Catégories et sous-catégories** (arbre illimité, icône, couleur),
+  **trois vues** (tuiles, liste, tableau), recherche, filtre par serveur,
+  favoris, « Sans catégorie ». Dépôts **entièrement modifiables** :
+  adresse, serveur, hôte, nom, description, icône, couleur, catégorie ;
+  dupliquer, supprimer, **déplacer** (sous-menu « Déplacer vers »), copier le
+  lien ou `git clone`, ouvrir sur le serveur, actualiser. **Jetons d'accès**
+  par serveur et par hôte (ajout, test réel, édition en gardant le jeton,
+  suppression, affichage masqué, stockage local en permissions 600).
 - **Torrents** : onglet dédié avec tableau, liens magnet et fichiers
   `.torrent` (libtorrent), pause, reprise, retrait.
 - **Vidéo et streaming** : YouTube et tous les sites gérés par **yt-dlp**,
@@ -75,6 +88,22 @@ Fonctions propres à l'application :
 | --- | --- |
 | ![FTP explorateur](docs/screenshots/mockup-web-ftp.png) | ![FTP chmod](docs/screenshots/mockup-web-ftp-chmod.png) |
 
+| Dépôts Git : tuiles | Dépôts Git : menu et sous-menu « Déplacer vers » |
+| --- | --- |
+| ![Dépôts Git](docs/screenshots/web-git-tiles-fr.png) | ![Menu Git](docs/screenshots/web-git-menu-fr.png) |
+
+| Dépôts Git : releases et assets | Dépôts Git : catégories et sous-catégories |
+| --- | --- |
+| ![Releases Git](docs/screenshots/web-git-releases-fr.png) | ![Catégories Git](docs/screenshots/web-git-categories-fr.png) |
+
+| Dépôts Git : jetons d'accès | Dépôts Git : tableau |
+| --- | --- |
+| ![Jetons Git](docs/screenshots/web-git-tokens-fr.png) | ![Tableau Git](docs/screenshots/web-git-table-fr.png) |
+
+| Dépôts Git : mode sombre | Dépôts Git : mobile |
+| --- | --- |
+| ![Git sombre](docs/screenshots/web-git-dark-fr.png) | ![Git mobile](docs/screenshots/web-git-mobile-fr.png) |
+
 | Réglages par catégorie | Torrents |
 | --- | --- |
 | ![Réglages](docs/screenshots/mockup-web-reglages.png) | ![Torrents](docs/screenshots/mockup-web-torrents.png) |
@@ -97,7 +126,7 @@ Fonctions propres à l'application :
 
 ### Fenêtre GTK
 
-Les captures de la fenêtre GTK seront refaites sur Fedora avec la nouvelle interface (tableau des téléchargements, FTP, torrents). Voir aussi le guide [`docs/fr/guide.md`](docs/fr/guide.md).
+Les captures de la fenêtre GTK seront refaites sur Fedora avec la nouvelle interface (tableau des téléchargements, FTP, dépôts Git, torrents). Voir aussi le guide [`docs/fr/guide.md`](docs/fr/guide.md).
 
 ## Installation
 
@@ -134,7 +163,7 @@ téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
 - **Titre et icône** de l'app toujours en haut au centre.
 - En haut à droite : **version**, **bouton de mise à jour**, **icône terminal**.
 - **Barre latérale** avec « Accueil » en premier, puis **Téléchargements**,
-  **FTP**, **Torrents** et **Historique**.
+  **FTP**, **Dépôts Git**, **Torrents** et **Historique**.
 - **Accueil à 3 onglets** : Informations, Mises à jour, Réglages.
 - **Terminal en page pleine**, **notes de version en plein écran**, **barre de
   progression** toujours disponible.
@@ -145,7 +174,8 @@ téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
 - **Contrôle web** sur le réseau local, port **8787** par défaut (style
   Synology / macOS, utilisable sur tablette) : réglages par catégorie,
   tableau de bord avec actions rapides, téléchargements en tableau, FTP en
-  deux volets, torrents, terminal, mises à jour, compte facultatif.
+  deux volets, dépôts Git (releases et assets), torrents, terminal, mises à
+  jour, compte facultatif.
 - **Désinstallation** dans l'application, avec confirmation.
 
 ## Prérequis

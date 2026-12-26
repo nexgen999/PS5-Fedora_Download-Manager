@@ -46,6 +46,18 @@ const state = {
     remoteNeedLoad: false,
     editing: null,
   },
+  git: {
+    repos: [],
+    categories: [],
+    tokens: [],
+    providers: {},
+    summary: {},
+    viewMode: "tiles",
+    filter: "",
+    category: "all",
+    provider: "all",
+    loaded: false,
+  },
   torrentAvailable: true,
 };
 
@@ -54,6 +66,7 @@ const SECTIONS = [
   ["settings", "web.nav.settings", "⚙"],
   ["downloads", "downloads.title", "⬇"],
   ["ftp", "nav.ftp", "⇄"],
+  ["git", "nav.git", "⑂"],
   ["torrent", "nav.torrent", "⚡"],
   ["terminal", "terminal.title", ">_"],
   ["updates", "home.tab.updates", "⟳"],
@@ -414,6 +427,9 @@ function renderPanel() {
       if (state.section === "ftp" && !state.ftp.connected) renderFtpSites();
       else if (state.section === "ftp") renderFtpBrowser();
     });
+  } else if (section === "git") {
+    try { state.git.viewMode = localStorage.getItem(GIT_VIEW_KEY) || "tiles"; } catch (err) { /* ignore */ }
+    renderGitPanel();
   } else if (section === "torrent") {
     panel.innerHTML = `<h1>${esc(t("nav.torrent"))}</h1><p class="sub">${esc(t("torrents.add.sub"))}</p>` +
       `<div class="card queue-card"><div class="toolbar">` +
@@ -627,6 +643,7 @@ function dashboardHtml() {
       : `<button type="button" class="btn primary" data-dash="check_update"${updateStatus === "checking" ? " disabled" : ""}>⟳ ${esc(t(updateStatus === "checking" ? "updates.checking" : "updates.check"))}</button>`) +
     `<button type="button" class="btn" data-goto="downloads">⬇ ${esc(t("downloads.title"))}</button>` +
     `<button type="button" class="btn" data-goto="torrent">${TYPE_ICONS.torrent} ${esc(t("nav.torrent"))}</button>` +
+    `<button type="button" class="btn" data-goto="git">⑂ ${esc(t("nav.git"))}</button>` +
     `<button type="button" class="btn" data-goto="settings">⚙ ${esc(t("web.nav.settings"))}</button>` +
     `</div></div>` +
     `<div class="dash-hero-side">` +
@@ -667,6 +684,8 @@ function dashboardHtml() {
     dashToolRow("libtorrent", Boolean(caps.libtorrent), caps.libtorrent ? t("web.dashboard.installed") : t("web.dashboard.missing"), caps.libtorrent ? "" : (caps.libtorrent_error || "")) +
     `<div class="dash-tool"><span class="dash-tool-icon">⇄</span><span class="dash-tool-name">${esc(t("nav.ftp"))}</span>` +
     `<span class="dash-tool-state">${esc(t("web.dashboard.ftp_sites", { count: ftpSites.length }))}</span></div>` +
+    `<div class="dash-tool"><span class="dash-tool-icon">⑂</span><span class="dash-tool-name">${esc(t("nav.git"))}</span>` +
+    `<span class="dash-tool-state">${esc(t("web.dashboard.git_repos", { count: (data.git && data.git.repos) || 0 }))}</span></div>` +
     ((!caps.yt_dlp || !caps.ffmpeg || !caps.libtorrent)
       ? `<button type="button" class="btn small primary dash-install-btn" data-dash="dl.install_tools" data-label="${esc(t("dl.action.install_tools"))}">⬇ ${esc(t("dl.action.install_tools"))}</button>`
       : "") +
@@ -1230,10 +1249,12 @@ async function ftpCopy(text) {
 /* ----------------------------------------------------------- menus & dialogues */
 
 function ftpCloseMenu() {
-  const menu = document.querySelector(".ftp-menu");
-  if (!menu) return;
-  menu.classList.remove("open");
-  setTimeout(() => menu.remove(), 150);
+  const menus = document.querySelectorAll(".ftp-menu");
+  if (!menus.length) return;
+  menus.forEach((menu) => {
+    menu.classList.remove("open");
+    setTimeout(() => menu.remove(), 150);
+  });
   document.removeEventListener("pointerdown", ftpMenuOutside, true);
 }
 
@@ -2222,6 +2243,1299 @@ async function ftpOpenInManager(path) {
     await api("/api/ftp/local/open", { method: "POST", body: { path: path || state.ftp.localPath } });
     toast(t("ftp.open.done"));
   } catch (err) { toast(t("ftp.open_folder.fail", { error: err.message })); }
+}
+
+/* ------------------------------------------------------------------- git */
+
+const GIT_VIEW_KEY = "ps5dl-git-view";
+const GIT_ICONS = ["📦", "🐙", "🦊", "🍵", "🎮", "🛠️", "🧰", "🧪", "🎬", "🎵", "🖼️", "📡", "🔐", "⚡", "🧠", "🚀", "🐧", "🕹️", "📱", "🧩", "📚", "☁️", "🔧"];
+const GIT_CATEGORY_ICONS = ["🗂️", "📁", "🧰", "🎮", "🕹️", "🎬", "🎵", "🛠️", "🧪", "📚", "🚀", "🔐", "⚡", "🌐", "📦", "🔧"];
+const GIT_COLORS = ["", "#3584e4", "#8b6cf6", "#e0567a", "#f0a020", "#26a269", "#14a3b8", "#64748b"];
+const GIT_PROVIDER_ORDER = ["github", "gitlab", "gitea", "forgejo"];
+const GIT_MAX_BODY = 420;
+
+function gitProviderInfo(provider) {
+  const providers = state.git.providers || {};
+  return providers[provider] || { label: provider || "Git", host: "", icon: "📦" };
+}
+
+function gitProviderBadge(provider, compact) {
+  const info = gitProviderInfo(provider);
+  const cls = "git-provider p-" + esc(provider || "gitlab");
+  if (compact) return `<span class="${cls} compact" title="${esc(info.label)}">${esc(info.icon || "")}</span>`;
+  return `<span class="${cls}">${esc(info.icon || "")} ${esc(info.label)}</span>`;
+}
+
+function gitCategoryById(id) {
+  return (state.git.categories || []).find((cat) => String(cat.id) === String(id || "")) || null;
+}
+
+function gitCategoryTree() {
+  const cats = state.git.categories || [];
+  const byParent = {};
+  for (const cat of cats) {
+    const parent = String(cat.parent || "");
+    if (!byParent[parent]) byParent[parent] = [];
+    byParent[parent].push(cat);
+  }
+  for (const key of Object.keys(byParent)) {
+    byParent[key].sort((a, b) => String(a.name).localeCompare(String(b.name), state.lang));
+  }
+  const known = new Set(cats.map((cat) => String(cat.id)));
+  const rows = [];
+  const seen = new Set();
+  function walk(parent, depth, names) {
+    for (const cat of byParent[parent] || []) {
+      const id = String(cat.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({ cat, depth, path: names.concat(cat.name) });
+      walk(id, depth + 1, names.concat(cat.name));
+    }
+  }
+  walk("", 0, []);
+  for (const cat of cats) {
+    const parent = String(cat.parent || "");
+    if (!seen.has(String(cat.id))) {
+      rows.push({ cat, depth: 0, path: [cat.name] });
+    }
+    if (parent && !known.has(parent)) {
+      rows[rows.length - 1].path = [cat.name];
+    }
+  }
+  return rows;
+}
+
+function gitDescendants(categoryId) {
+  const result = new Set([String(categoryId)]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const cat of state.git.categories || []) {
+      if (result.has(String(cat.parent || "")) && !result.has(String(cat.id))) {
+        result.add(String(cat.id));
+        changed = true;
+      }
+    }
+  }
+  return result;
+}
+
+function gitCategoryLabel(cat) {
+  const rows = gitCategoryTree();
+  const row = rows.find((item) => String(item.cat.id) === String(cat.id));
+  return row ? row.path.join(" / ") : String(cat.name || "");
+}
+
+function gitCategoryChip(repo) {
+  const cat = gitCategoryById(repo.category);
+  if (!cat) return "";
+  const color = cat.color || "";
+  const style = color ? ` style="--cat-color:${esc(color)}"` : "";
+  return `<span class="git-cat-chip${color ? " custom" : ""}"${style}>${esc(cat.icon || "🗂️")} ${esc(cat.name)}</span>`;
+}
+
+function gitRepoIconHtml(repo, extra) {
+  const color = (repo && repo.color) || "";
+  const provider = (repo && repo.provider) || "github";
+  const cls = "git-repo-icon" + (color ? " custom" : "") + (extra ? " " + extra : "");
+  const style = color ? ` style="--repo-color:${esc(color)}"` : "";
+  return `<span class="git-icon-wrap"><span class="${cls}"${style}>${esc((repo && repo.icon) || "📦")}</span>` +
+    `<span class="git-badge p-${esc(provider)}" title="${esc(gitProviderInfo(provider).label || provider)}">${esc(gitProviderInfo(provider).icon || "")}</span></span>`;
+}
+
+function gitDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  try {
+    return date.toLocaleDateString(state.lang, { day: "2-digit", month: "short", year: "numeric" });
+  } catch (err) {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function gitAssetEmoji(name) {
+  const lower = String(name || "").toLowerCase();
+  const ext = lower.includes(".") ? lower.split(".").pop() : "";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "ico"].includes(ext)) return "🖼️";
+  if (["mp4", "mkv", "avi", "mov", "webm"].includes(ext)) return "🎬";
+  if (["apk", "ipa", "pkg", "exe", "run", "appimage", "deb", "rpm", "msi"].includes(ext)) return "📦";
+  if (["zip", "7z", "rar", "gz", "xz", "bz2", "tar"].includes(ext) || lower.endsWith(".tar.gz")) return "🗜️";
+  if (["txt", "md", "json", "yml", "yaml", "pdf", "html", "xml"].includes(ext)) return "📄";
+  if (["py", "js", "ts", "sh", "c", "cpp", "h", "go", "rs"].includes(ext)) return "📜";
+  return "📎";
+}
+
+function gitParseInput(text, provider, host) {
+  let raw = String(text || "").trim();
+  let rawHost = "";
+  let rawPath = "";
+  if (!raw) return { provider: provider || "github", host: host || gitProviderInfo(provider || "github").host || "github.com", path: "", url: "" };
+  if (raw.startsWith("git@")) {
+    const idx = raw.indexOf(":");
+    rawHost = idx > 0 ? raw.slice(4, idx) : "";
+    rawPath = idx > 0 ? raw.slice(idx + 1) : "";
+  } else if (raw.includes("://")) {
+    try {
+      const parsed = new URL(raw);
+      rawHost = parsed.host;
+      rawPath = parsed.pathname;
+    } catch (err) {
+      rawPath = raw;
+    }
+  } else {
+    const parts = raw.replace(/^\/+|\/+$/g, "").split("/");
+    if (parts.length >= 2 && (parts[0].includes(".") || parts[0].includes(":"))) {
+      rawHost = parts[0];
+      rawPath = parts.slice(1).join("/");
+    } else {
+      rawPath = parts.join("/");
+    }
+  }
+  rawPath = rawPath.replace(/^\/+|\/+$/g, "");
+  if (rawPath.toLowerCase().endsWith(".git")) rawPath = rawPath.slice(0, -4);
+  rawPath = rawPath.replace(/\/{2,}/g, "/");
+  let chosenHost = (rawHost || host || "").toLowerCase();
+  let chosenProvider = String(provider || "").toLowerCase();
+  if (!chosenHost) chosenHost = (gitProviderInfo(chosenProvider || "github").host || "github.com");
+  if (!chosenProvider) {
+    if (chosenHost.includes("github")) chosenProvider = "github";
+    else if (chosenHost.includes("gitlab")) chosenProvider = "gitlab";
+    else if (chosenHost === "codeberg.org") chosenProvider = "forgejo";
+    else chosenProvider = "gitea";
+  }
+  return { provider: chosenProvider, host: chosenHost, path: rawPath, url: rawHost ? raw : "" };
+}
+
+function gitDetectProvider(host) {
+  const value = String(host || "").toLowerCase().split("/")[0];
+  if (!value) return "";
+  if (value === "github.com" || value.endsWith(".github.com") || value.includes("github")) return "github";
+  if (value === "gitlab.com" || value.includes("gitlab")) return "gitlab";
+  if (value === "gitea.com" || value.includes("gitea")) return "gitea";
+  if (value === "codeberg.org" || value === "forgejo.org" || value.includes("forgejo") || value.includes("codeberg")) return "forgejo";
+  return "";
+}
+
+/* ------------------------------------------------------- menus (sous-menus) */
+
+function gitCloseSubmenus() {
+  document.querySelectorAll(".ftp-menu.git-submenu").forEach((node) => node.remove());
+}
+
+function gitOpenSubmenu(anchor, children) {
+  gitCloseSubmenus();
+  const sub = gitBuildMenu(children, true);
+  document.body.appendChild(sub);
+  const rect = sub.getBoundingClientRect();
+  const anchorRect = anchor.getBoundingClientRect();
+  const pad = 8;
+  let left = anchorRect.right + 4;
+  if (left + rect.width > window.innerWidth - pad) left = Math.max(pad, anchorRect.left - rect.width - 4);
+  let top = anchorRect.top;
+  if (top + rect.height > window.innerHeight - pad) top = Math.max(pad, window.innerHeight - rect.height - pad);
+  sub.style.left = left + "px";
+  sub.style.top = top + "px";
+  requestAnimationFrame(() => sub.classList.add("open"));
+  return sub;
+}
+
+function gitBuildMenu(items, isSub) {
+  const menu = document.createElement("div");
+  menu.className = "ftp-menu git-menu" + (isSub ? " git-submenu" : "");
+  menu.setAttribute("role", "menu");
+  for (const item of items) {
+    if (!item || item.sep) {
+      const sep = document.createElement("div");
+      sep.className = "ftp-menu-sep";
+      menu.appendChild(sep);
+      continue;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ftp-menu-item" + (item.danger ? " danger" : "") + (item.children ? " has-sub" : "");
+    button.disabled = !!item.disabled;
+    button.setAttribute("role", "menuitem");
+    button.innerHTML = `<span class="ftp-menu-icon">${item.icon || ""}</span>` +
+      `<span class="ftp-menu-label">${esc(item.label)}</span>` +
+      (item.hint ? `<small>${esc(item.hint)}</small>` : "") +
+      (item.children ? `<span class="git-menu-arrow">▸</span>` : "");
+    if (item.children) {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const already = button.dataset.subOpen === "1";
+        gitCloseSubmenus();
+        button.dataset.subOpen = "";
+        if (already) return;
+        button.dataset.subOpen = "1";
+        gitOpenSubmenu(button, item.children);
+      });
+      button.addEventListener("mouseenter", () => gitOpenSubmenu(button, item.children));
+    } else {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        ftpCloseMenu();
+        gitCloseSubmenus();
+        if (item.run) item.run();
+      });
+      button.addEventListener("mouseenter", () => { if (!isSub) gitCloseSubmenus(); });
+    }
+    menu.appendChild(button);
+  }
+  return menu;
+}
+
+function gitOpenMenu(items, x, y) {
+  ftpCloseMenu();
+  gitCloseSubmenus();
+  const menu = gitBuildMenu(items, false);
+  document.body.appendChild(menu);
+  const rect = menu.getBoundingClientRect();
+  const pad = 8;
+  const left = Math.min(Math.max(pad, x), Math.max(pad, window.innerWidth - rect.width - pad));
+  const top = Math.min(Math.max(pad, y), Math.max(pad, window.innerHeight - rect.height - pad));
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+  menu.style.transformOrigin = `${Math.max(0, x - left)}px ${Math.max(0, y - top)}px`;
+  requestAnimationFrame(() => menu.classList.add("open"));
+  setTimeout(() => document.addEventListener("pointerdown", ftpMenuOutside, true), 0);
+  const first = menu.querySelector("button:not(:disabled)");
+  if (first) first.focus({ preventScroll: true });
+  return menu;
+}
+
+/* ------------------------------------------------------------ modale Git */
+
+function gitModal(title, icon, bodyHtml, footHtml, wide) {
+  ftpCloseMenu();
+  gitCloseSubmenus();
+  ftpCloseDialog();
+  const overlay = document.createElement("div");
+  overlay.className = "ftp-overlay git-overlay";
+  overlay.innerHTML = `<div class="ftp-modal${wide ? " wide" : ""} git-modal" role="dialog" aria-modal="true">` +
+    `<div class="ftp-modal-head"><span class="ftp-modal-icon">${icon || ""}</span>` +
+    `<h2 class="git-modal-title">${esc(title || "")}</h2>` +
+    `<button type="button" class="ftp-icon-btn" data-git-close title="${esc(t("common.close"))}">✕</button></div>` +
+    `<div class="ftp-modal-body git-modal-body">${bodyHtml || ""}</div>` +
+    `<div class="ftp-modal-foot git-modal-foot">${footHtml || ""}</div></div>`;
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => overlay.classList.add("open"));
+  overlay.addEventListener("mousedown", (event) => { if (event.target === overlay) overlay.remove(); });
+  overlay.querySelectorAll("[data-git-close]").forEach((button) => button.addEventListener("click", () => overlay.remove()));
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.stopPropagation(); overlay.remove(); }
+    if (event.key === "Enter" && event.target && event.target.tagName === "INPUT" && event.target.type !== "checkbox") {
+      event.preventDefault();
+      const ok = overlay.querySelector("[data-git-ok]");
+      if (ok && !ok.disabled) ok.click();
+    }
+  });
+  return {
+    overlay,
+    body: overlay.querySelector(".git-modal-body"),
+    foot: overlay.querySelector(".git-modal-foot"),
+    title: overlay.querySelector(".git-modal-title"),
+    close: () => overlay.remove(),
+  };
+}
+
+function gitField(label, control, hint) {
+  return `<label class="git-field"><span>${esc(label)}</span>${control}${hint ? `<small class="git-hint">${esc(hint)}</small>` : ""}</label>`;
+}
+
+function gitIconPickerHtml(icons, current) {
+  const choices = icons.concat(icons.includes(current) ? [] : [current || "📦"]);
+  return `<div class="ftp-custom-row"><span class="ftp-custom-label">${esc(t("ftp.site.icon"))}</span>` +
+    `<div class="git-icon-picker">` +
+    choices.map((item) => `<button type="button" class="ftp-icon-choice${item === current ? " active" : ""}" data-git-icon="${esc(item)}">${esc(item)}</button>`).join("") +
+    `</div><input type="text" class="ftp-icon-input" data-git-icon-input maxlength="8" value="${esc(current || "📦")}" title="${esc(t("ftp.site.icon.custom"))}"></div>`;
+}
+
+function gitColorPickerHtml(current) {
+  return `<div class="ftp-custom-row"><span class="ftp-custom-label">${esc(t("ftp.site.color"))}</span>` +
+    `<div class="ftp-color-picker">` +
+    GIT_COLORS.map((code) => `<button type="button" class="ftp-color-choice${(current || "") === code ? " active" : ""}" data-git-color="${esc(code)}"` +
+      (code ? ` style="background:${esc(code)};border-color:${esc(code)}"` : "") +
+      ` title="${esc(code || t("ftp.site.color.default"))}">${code ? "" : "A"}</button>`).join("") +
+    `</div></div>`;
+}
+
+function gitBindPickers(root, onChange) {
+  let icon = root.dataset.icon || "";
+  let color = root.dataset.color || "";
+  const input = root.querySelector("[data-git-icon-input]");
+  root.querySelectorAll("[data-git-icon]").forEach((button) => {
+    button.addEventListener("click", () => {
+      icon = button.dataset.gitIcon;
+      root.querySelectorAll("[data-git-icon]").forEach((other) => other.classList.toggle("active", other === button));
+      if (input) input.value = icon;
+      onChange(icon, color);
+    });
+  });
+  if (input) {
+    input.addEventListener("input", () => {
+      icon = input.value.trim() || "📦";
+      root.querySelectorAll("[data-git-icon]").forEach((other) => other.classList.toggle("active", other.dataset.gitIcon === icon));
+      onChange(icon, color);
+    });
+  }
+  root.querySelectorAll("[data-git-color]").forEach((button) => {
+    button.addEventListener("click", () => {
+      color = button.dataset.gitColor || "";
+      root.querySelectorAll("[data-git-color]").forEach((other) => other.classList.toggle("active", other === button));
+      onChange(icon, color);
+    });
+  });
+  return () => ({ icon, color });
+}
+
+/* --------------------------------------------------------------- données */
+
+async function loadGit() {
+  try {
+    const data = await api("/api/git/repos");
+    state.git.repos = data.repos || [];
+    state.git.categories = data.categories || [];
+    state.git.tokens = data.tokens || [];
+    state.git.providers = data.providers || {};
+    state.git.summary = data.summary || {};
+    state.git.loaded = true;
+  } catch (err) {
+    state.git.loaded = true;
+    toast(err.message);
+  }
+  return state.git;
+}
+
+function gitRepoById(id) {
+  return (state.git.repos || []).find((repo) => String(repo.id) === String(id)) || null;
+}
+
+function gitCategoryName(categoryId) {
+  const cat = gitCategoryById(categoryId);
+  return cat ? cat.name : t("git.repo.category.none");
+}
+
+function gitFilteredRepos() {
+  const query = String(state.git.filter || "").trim().toLowerCase();
+  const providerFilter = state.git.provider || "all";
+  const categoryFilter = state.git.category || "all";
+  const allowed = categoryFilter !== "all" && categoryFilter !== "favorites" && categoryFilter !== "none"
+    ? gitDescendants(categoryFilter) : null;
+  return (state.git.repos || []).filter((repo) => {
+    if (providerFilter !== "all" && repo.provider !== providerFilter) return false;
+    if (categoryFilter === "favorites" && !repo.pinned) return false;
+    if (categoryFilter === "none" && repo.category) return false;
+    if (allowed && !allowed.has(String(repo.category || ""))) return false;
+    if (!query) return true;
+    const cat = gitCategoryById(repo.category);
+    return [repo.name, repo.path, repo.description, repo.latest_tag, gitProviderInfo(repo.provider).label, cat ? gitCategoryLabel(cat) : ""]
+      .some((value) => String(value || "").toLowerCase().includes(query));
+  });
+}
+
+/* ------------------------------------------------------------ rendu principal */
+
+function renderGitPanel() {
+  const panel = document.getElementById("panel");
+  if (!panel) return;
+  ftpBindKeys();
+  if (!state.git.loaded) {
+    panel.innerHTML = `<h1>${esc(t("nav.git"))}</h1><p class="sub">${esc(t("git.sub"))}</p>` +
+      `<div class="card ftp-empty"><div class="ftp-spinner"></div><p class="sub">${esc(t("common.loading"))}</p></div>`;
+    loadGit().then(() => { if (state.section === "git") renderGitMain(); });
+    return;
+  }
+  renderGitMain();
+}
+
+function gitSideHtml() {
+  const repos = state.git.repos || [];
+  const total = repos.length;
+  const favorites = repos.filter((repo) => repo.pinned).length;
+  const uncategorized = repos.filter((repo) => !repo.category).length;
+  const rows = gitCategoryTree();
+  const counts = {};
+  for (const row of rows) {
+    counts[String(row.cat.id)] = repos.filter((repo) => gitDescendants(row.cat.id).has(String(repo.category || ""))).length;
+  }
+  const selected = state.git.category || "all";
+  let html = `<div class="git-side-head"><span class="ftp-custom-label">${esc(t("git.filter.categories"))}</span>` +
+    `<button type="button" class="ftp-icon-btn git-side-add" data-git-cat-add title="${esc(t("git.category.new"))}">＋</button></div>` +
+    `<div class="git-side-list">` +
+    `<div class="git-side-item${selected === "all" ? " active" : ""}" data-git-cat="all" role="button" tabindex="0"><span class="git-side-icon">📚</span><span class="git-side-name">${esc(t("git.filter.all"))}</span><span class="git-side-count">${total}</span></div>` +
+    `<div class="git-side-item${selected === "favorites" ? " active" : ""}" data-git-cat="favorites" role="button" tabindex="0"><span class="git-side-icon">⭐</span><span class="git-side-name">${esc(t("git.filter.favorites"))}</span><span class="git-side-count">${favorites}</span></div>` +
+    `<div class="git-side-item${selected === "none" ? " active" : ""}" data-git-cat="none" role="button" tabindex="0"><span class="git-side-icon">🗃️</span><span class="git-side-name">${esc(t("git.filter.uncategorized"))}</span><span class="git-side-count">${uncategorized}</span></div>`;
+  if (rows.length) {
+    html += `<div class="git-side-sep"></div>`;
+    html += rows.map((row) => {
+      const cat = row.cat;
+      const color = cat.color || "";
+      const style = (color ? `--cat-color:${esc(color)};` : "") + `padding-inline-start:${10 + row.depth * 14}px`;
+      return `<div class="git-side-item git-side-cat${String(selected) === String(cat.id) ? " active" : ""}" data-git-cat="${esc(cat.id)}" role="button" tabindex="0" style="${style}" title="${esc(row.path.join(" / "))}">` +
+        `<span class="git-side-icon">${esc(cat.icon || "🗂️")}</span><span class="git-side-name">${esc(cat.name)}</span>` +
+        `<span class="git-side-count">${counts[String(cat.id)] || 0}</span>` +
+        `<button type="button" class="git-side-more" data-cat-menu="${esc(cat.id)}" title="${esc(t("ftp.site.more"))}">⋯</button></div>`;
+    }).join("");
+  } else {
+    html += `<div class="git-side-sep"></div><p class="git-side-empty sub">${esc(t("git.category.empty"))}</p>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+function gitViewsHtml(repos, view) {
+  const releaseLine = (repo) => {
+    if (!repo.fetched_at) return `<span class="git-release-none">${esc(t("git.repo.not_fetched"))}</span>`;
+    if (!repo.latest_tag) return `<span class="git-release-none">${esc(t("git.repo.no_release"))}</span>`;
+    return `<span class="git-tag-pill">🏷️ ${esc(repo.latest_tag)}</span>` +
+      (repo.latest_published ? `<span class="git-release-date">${esc(gitDate(repo.latest_published))}</span>` : "");
+  };
+  if (view === "table") {
+    const body = repos.map((repo) => {
+      const assets = repo.releases && repo.releases[0] ? (repo.releases[0].assets || []).length : 0;
+      return `<tr data-repo="${esc(repo.id)}">` +
+        `<td class="git-cell-repo"><div class="git-table-repo">${gitRepoIconHtml(repo, "small")}` +
+        `<div class="git-table-text"><strong title="${esc(repo.name)}">${esc(repo.name)}</strong><small>${esc(repo.path)}</small></div></div></td>` +
+        `<td>${gitProviderBadge(repo.provider)}</td>` +
+        `<td>${gitCategoryChip(repo) || `<span class="git-muted">${esc(t("git.repo.category.none"))}</span>`}</td>` +
+        `<td>${releaseLine(repo)}</td>` +
+        `<td>${Number(repo.release_count || 0) ? esc(t("git.repo.assets", { count: assets })) : "—"}</td>` +
+        `<td><div class="inline git-row-actions">` +
+        `<button type="button" class="btn small primary" data-releases>${esc(t("git.repo.releases"))}</button>` +
+        `<button type="button" class="ftp-icon-btn" data-refresh title="${esc(t("ftp.refresh"))}">⟳</button>` +
+        `<button type="button" class="ftp-icon-btn" data-edit title="${esc(t("ftp.site.edit"))}">✏️</button>` +
+        `<button type="button" class="ftp-icon-btn" data-repo-menu title="${esc(t("ftp.site.more"))}">⋯</button>` +
+        `</div></td></tr>`;
+    }).join("");
+    return `<div class="card table-card git-table-card"><table class="dl-table git-table"><thead><tr>` +
+      `<th>${esc(t("git.col.repo"))}</th><th>${esc(t("git.col.server"))}</th><th>${esc(t("git.col.category"))}</th>` +
+      `<th>${esc(t("git.col.release"))}</th><th>${esc(t("git.col.assets"))}</th><th>${esc(t("git.col.actions"))}</th>` +
+      `</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  if (view === "list") {
+    return `<div class="git-repos list">` + repos.map((repo) => (
+      `<div class="ftp-site-row git-row" data-repo="${esc(repo.id)}" tabindex="0">` +
+      `${gitRepoIconHtml(repo, "small")}` +
+      `<div class="ftp-row-main"><strong>${esc(repo.name)} <span class="git-row-path">${esc(repo.path)}</span></strong>` +
+      `<small>${esc(repo.description || repo.path)}</small></div>` +
+      `<div class="ftp-row-tags">${gitProviderBadge(repo.provider)}${gitCategoryChip(repo)}${repo.latest_tag ? `<span class="chip ftp-tag">🏷️ ${esc(repo.latest_tag)}</span>` : ""}${repo.has_token ? `<span class="chip ftp-tag tls">🔑</span>` : ""}</div>` +
+      `<div class="ftp-row-actions">` +
+      `<button type="button" class="btn small primary" data-releases>${esc(t("git.repo.releases"))}</button>` +
+      `<button type="button" class="ftp-icon-btn" data-refresh title="${esc(t("ftp.refresh"))}">⟳</button>` +
+      `<button type="button" class="ftp-icon-btn" data-edit title="${esc(t("ftp.site.edit"))}">✏️</button>` +
+      `<button type="button" class="ftp-icon-btn" data-repo-menu title="${esc(t("ftp.site.more"))}">⋯</button>` +
+      `</div></div>`
+    )).join("") + `</div>`;
+  }
+  return `<div class="git-repos tiles">` + repos.map((repo) => (
+    `<article class="ftp-site-card git-card" data-repo="${esc(repo.id)}" tabindex="0">` +
+    `<button type="button" class="git-pin-btn${repo.pinned ? " active" : ""}" data-pin title="${esc(repo.pinned ? t("git.repo.unpin") : t("git.repo.pin"))}">${repo.pinned ? "★" : "☆"}</button>` +
+    `<button type="button" class="ftp-icon-btn ftp-site-more" data-repo-menu title="${esc(t("ftp.site.more"))}">⋯</button>` +
+    `<div class="ftp-card-top">${gitRepoIconHtml(repo)}` +
+    `<div class="ftp-card-title"><strong title="${esc(repo.name)}">${esc(repo.name)}</strong>` +
+    `<small title="${esc(repo.path)}">${esc(repo.path)}</small></div></div>` +
+    `<div class="git-card-desc">${esc(repo.description || "")}</div>` +
+    `<div class="ftp-card-tags">${gitProviderBadge(repo.provider)}${gitCategoryChip(repo)}${repo.has_token ? `<span class="chip ftp-tag tls">🔑 ${esc(t("git.token.badge"))}</span>` : ""}${repo.language ? `<span class="chip ftp-tag">${esc(repo.language)}</span>` : ""}` +
+    (repo.stars ? `<span class="chip ftp-tag">⭐ ${esc(repo.stars)}</span>` : "") + `</div>` +
+    `<div class="git-card-release">${releaseLine(repo)}` +
+    (repo.release_count ? `<span class="git-release-count">🏷️ ${esc(t("git.repo.release_count", { count: Number(repo.release_count) }))}</span>` : "") + `</div>` +
+    (repo.fetch_error ? `<div class="git-card-error" title="${esc(repo.fetch_error)}">⚠️ ${esc(repo.fetch_error)}</div>` : "") +
+    `<div class="ftp-card-actions">` +
+    `<button type="button" class="btn primary" data-releases>🚀 ${esc(t("git.repo.releases"))}</button>` +
+    `<button type="button" class="btn" data-refresh title="${esc(t("ftp.refresh"))}">⟳</button>` +
+    `<button type="button" class="btn" data-edit title="${esc(t("ftp.site.edit"))}">✏️</button>` +
+    `</div></article>`
+  )).join("") + `</div>`;
+}
+
+function renderGitMain() {
+  const panel = document.getElementById("panel");
+  if (!panel) return;
+  ftpCloseMenu();
+  gitCloseSubmenus();
+  const view = ["tiles", "list", "table"].includes(state.git.viewMode) ? state.git.viewMode : "tiles";
+  const repos = gitFilteredRepos();
+  const all = state.git.repos || [];
+  const providerCounts = {};
+  for (const repo of all) providerCounts[repo.provider] = (providerCounts[repo.provider] || 0) + 1;
+  const provider = state.git.provider || "all";
+  const providerChips = `<button type="button" class="git-chip-btn${provider === "all" ? " active" : ""}" data-git-provider="all">${esc(t("git.filter.all"))} <small>${all.length}</small></button>` +
+    GIT_PROVIDER_ORDER.filter((key) => providerCounts[key] || key === provider).map((key) => {
+      const info = gitProviderInfo(key);
+      return `<button type="button" class="git-chip-btn${provider === key ? " active" : ""}" data-git-provider="${esc(key)}">${esc(info.icon || "")} ${esc(info.label)} <small>${providerCounts[key] || 0}</small></button>`;
+    }).join("");
+
+  panel.innerHTML =
+    `<div class="ftp-top"><div><h1>${esc(t("nav.git"))}</h1><p class="sub">${esc(t("git.sub"))}</p></div>` +
+    `<div class="ftp-top-actions">` +
+    `<div class="ftp-search"><span class="ftp-search-icon">🔍</span>` +
+    `<input type="search" id="git-search" placeholder="${esc(t("git.search"))}" value="${esc(state.git.filter || "")}"></div>` +
+    `<div class="ftp-seg" role="group">` +
+    `<button type="button" data-git-view="tiles" class="${view === "tiles" ? "active" : ""}" title="${esc(t("ftp.view.tiles"))}">▦<span>${esc(t("ftp.view.tiles"))}</span></button>` +
+    `<button type="button" data-git-view="list" class="${view === "list" ? "active" : ""}" title="${esc(t("ftp.view.list"))}">☰<span>${esc(t("ftp.view.list"))}</span></button>` +
+    `<button type="button" data-git-view="table" class="${view === "table" ? "active" : ""}" title="${esc(t("git.view.table"))}">▤<span>${esc(t("git.view.table"))}</span></button>` +
+    `</div>` +
+    `<button type="button" id="git-repo-new" class="btn primary">＋ ${esc(t("git.repo.new"))}</button>` +
+    `</div></div>` +
+    `<div class="git-toolbar">` +
+    `<button type="button" class="btn small" id="git-cats-manage">🗂️ ${esc(t("git.categories.manage"))}</button>` +
+    `<button type="button" class="btn small" id="git-tokens-manage">🔑 ${esc(t("git.tokens.manage"))}` +
+    ((state.git.tokens || []).length ? ` <span class="chip git-mini-chip">${(state.git.tokens || []).length}</span>` : "") + `</button>` +
+    `<button type="button" class="btn small" id="git-refresh-all">⟳ ${esc(t("git.repo.refresh_all"))}</button>` +
+    `<span class="chip">${esc(t("git.count", { count: repos.length }))}</span>` +
+    `</div>` +
+    `<div class="git-layout">` +
+    `<aside class="card git-side">${gitSideHtml()}</aside>` +
+    `<section class="git-main"><div class="git-provider-bar">${providerChips}</div>` +
+    `<div id="git-view" class="${view === "table" ? "" : "git-view"}">${gitViewsHtml(repos, view)}</div></section>` +
+    `</div>`;
+
+  const viewEl = document.getElementById("git-view");
+  if (!all.length) {
+    viewEl.className = "";
+    viewEl.innerHTML = `<div class="card ftp-empty git-empty">` +
+      `<div class="ftp-empty-art">⑂</div><h2>${esc(t("git.empty.title"))}</h2>` +
+      `<p class="sub">${esc(t("git.empty.sub"))}</p>` +
+      `<button type="button" class="btn primary" id="git-empty-new">＋ ${esc(t("git.repo.new"))}</button></div>`;
+    document.getElementById("git-empty-new").addEventListener("click", () => gitRepoDialog(null));
+  } else if (!repos.length) {
+    viewEl.className = "";
+    viewEl.innerHTML = `<div class="card ftp-empty"><div class="ftp-empty-art">🔍</div>` +
+      `<p class="sub">${esc(t("git.filter.empty"))}</p></div>`;
+  } else if (view === "table") {
+    viewEl.className = "git-table-wrap";
+  }
+
+  panel.querySelectorAll("button[data-git-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.git.viewMode = button.dataset.gitView;
+      try { localStorage.setItem(GIT_VIEW_KEY, state.git.viewMode); } catch (err) { /* ignore */ }
+      renderGitMain();
+    });
+  });
+  const search = document.getElementById("git-search");
+  if (search) {
+    search.addEventListener("input", () => {
+      state.git.filter = search.value;
+      const caret = search.selectionStart;
+      renderGitMain();
+      const again = document.getElementById("git-search");
+      if (again) { again.focus(); try { again.setSelectionRange(caret, caret); } catch (err) { /* ignore */ } }
+    });
+  }
+  document.getElementById("git-repo-new").addEventListener("click", () => gitRepoDialog(null));
+  document.getElementById("git-cats-manage").addEventListener("click", () => gitCategoriesDialog());
+  document.getElementById("git-tokens-manage").addEventListener("click", () => gitTokensDialog());
+  document.getElementById("git-refresh-all").addEventListener("click", () => gitRefreshAll());
+
+  panel.querySelectorAll("[data-git-provider]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.git.provider = button.dataset.gitProvider;
+      renderGitMain();
+    });
+  });
+  panel.querySelectorAll("aside.git-side [data-git-cat]").forEach((row) => {
+    row.addEventListener("click", (event) => {
+      const more = event.target.closest("[data-cat-menu]");
+      if (more) {
+        event.stopPropagation();
+        const cat = gitCategoryById(more.dataset.catMenu);
+        const rect = more.getBoundingClientRect();
+        if (cat) gitCategoryMenu(cat, rect.left, rect.bottom + 4);
+        return;
+      }
+      state.git.category = row.dataset.gitCat || "all";
+      renderGitMain();
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        state.git.category = row.dataset.gitCat || "all";
+        renderGitMain();
+      }
+    });
+    row.addEventListener("contextmenu", (event) => {
+      const cat = gitCategoryById(row.dataset.gitCat);
+      if (!cat) return;
+      event.preventDefault();
+      gitCategoryMenu(cat, event.clientX, event.clientY);
+    });
+  });
+  const addCat = panel.querySelector("[data-git-cat-add]");
+  if (addCat) addCat.addEventListener("click", () => gitCategoryDialog(null));
+
+  if (all.length && repos.length) {
+    const repoFromEvent = (event) => {
+      const holder = event.target.closest("[data-repo]");
+      return holder ? gitRepoById(holder.dataset.repo) : null;
+    };
+    viewEl.addEventListener("click", (event) => {
+      const repo = repoFromEvent(event);
+      if (!repo) return;
+      if (event.target.closest("[data-releases]")) { gitOpenReleases(repo.id); return; }
+      if (event.target.closest("[data-edit]")) { gitRepoDialog(repo); return; }
+      if (event.target.closest("[data-refresh]")) { gitRefreshRepo(repo, event.target.closest("[data-refresh]")); return; }
+      if (event.target.closest("[data-pin]")) { gitTogglePin(repo); return; }
+      const more = event.target.closest("[data-repo-menu]");
+      if (more) {
+        const rect = more.getBoundingClientRect();
+        gitRepoMenu(repo, rect.right, rect.bottom + 4);
+      }
+    });
+    viewEl.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button")) return;
+      const repo = repoFromEvent(event);
+      if (repo) gitOpenReleases(repo.id);
+    });
+    viewEl.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.target.closest("button")) return;
+      const repo = repoFromEvent(event);
+      if (repo) gitOpenReleases(repo.id);
+    });
+    viewEl.addEventListener("contextmenu", (event) => {
+      const repo = repoFromEvent(event);
+      if (!repo) return;
+      event.preventDefault();
+      gitRepoMenu(repo, event.clientX, event.clientY);
+    });
+  }
+}
+
+/* --------------------------------------------------------- actions dépôts */
+
+async function gitReloadAndRender() {
+  await loadGit();
+  if (state.section === "git") renderGitMain();
+}
+
+async function gitRefreshRepo(repo, button) {
+  if (button) { button.disabled = true; button.classList.add("git-spin"); }
+  try {
+    await api("/api/git/repos", { method: "POST", body: { action: "refresh", id: repo.id } });
+    toast(t("git.repo.refreshed", { name: repo.name }));
+    return await gitReloadAndRender();
+  } catch (err) {
+    toast(t("git.release.download_fail", { error: err.message }));
+    await gitReloadAndRender();
+    return null;
+  } finally {
+    if (button) { button.disabled = false; button.classList.remove("git-spin"); }
+  }
+}
+
+async function gitRefreshAll() {
+  toast(t("git.repo.refreshing"));
+  try {
+    const data = await api("/api/git/repos", { method: "POST", body: { action: "refresh_all" } });
+    const errors = data.errors || [];
+    if (errors.length) toast(t("git.repo.refresh_all.errors", { ok: data.ok || 0, count: errors.length }));
+    else toast(t("git.repo.refresh_all.done", { ok: data.ok || 0 }));
+  } catch (err) {
+    toast(err.message);
+  }
+  await gitReloadAndRender();
+}
+
+async function gitTogglePin(repo) {
+  try {
+    await api("/api/git/repos", { method: "POST", body: { action: "pin", id: repo.id, pinned: !repo.pinned } });
+    toast(repo.pinned ? t("git.repo.unpinned.done") : t("git.repo.pinned.done"));
+    await gitReloadAndRender();
+  } catch (err) { toast(err.message); }
+}
+
+async function gitMoveRepo(repo, categoryId) {
+  try {
+    await api("/api/git/repos", { method: "POST", body: { action: "move", id: repo.id, category: categoryId || "" } });
+    toast(categoryId ? t("git.repo.moved", { category: gitCategoryName(categoryId) }) : t("git.repo.moved.none"));
+    await gitReloadAndRender();
+  } catch (err) { toast(err.message); }
+}
+
+async function gitDuplicateRepo(repo) {
+  try {
+    await api("/api/git/repos", { method: "POST", body: { action: "duplicate", id: repo.id } });
+    toast(t("git.repo.duplicated"));
+    await gitReloadAndRender();
+  } catch (err) { toast(err.message); }
+}
+
+function gitDeleteRepo(repo) {
+  ftpConfirm(
+    t("git.repo.delete.title"),
+    `<p>${esc(t("git.repo.delete.body", { name: repo.name }))}</p>`,
+    t("git.repo.delete"),
+    async () => {
+      try {
+        await api("/api/git/repos", { method: "POST", body: { action: "delete", id: repo.id } });
+        toast(t("git.repo.deleted", { name: repo.name }));
+        await gitReloadAndRender();
+      } catch (err) { toast(err.message); }
+    }
+  );
+}
+
+async function gitCopy(text) {
+  const value = String(text || "");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(value);
+    else throw new Error("clipboard");
+  } catch (err) {
+    const area = document.createElement("textarea");
+    area.value = value;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    area.remove();
+  }
+  toast(t("ftp.site.copied", { text: value }));
+}
+
+function gitRepoMenu(repo, x, y) {
+  const categoryItems = [{ icon: "🗃️", label: t("git.repo.category.none"), run: () => gitMoveRepo(repo, "") }]
+    .concat(gitCategoryTree().map((row) => ({
+      icon: row.cat.icon || "🗂️",
+      label: row.path.join(" / "),
+      run: () => gitMoveRepo(repo, row.cat.id),
+    })));
+  gitOpenMenu([
+    { icon: "🚀", label: t("git.repo.releases"), run: () => gitOpenReleases(repo.id) },
+    { icon: "⟳", label: t("ftp.refresh"), run: () => gitRefreshRepo(repo) },
+    { icon: "🌐", label: t("git.repo.open"), disabled: !repo.url, run: () => window.open(repo.url, "_blank", "noopener") },
+    { icon: "📋", label: t("git.repo.copy_url"), run: () => gitCopy(repo.url) },
+    { icon: "⑂", label: t("git.repo.copy_clone"), run: () => gitCopy(`git clone ${repo.clone_url}`) },
+    { sep: true },
+    { icon: repo.pinned ? "☆" : "⭐", label: repo.pinned ? t("git.repo.unpin") : t("git.repo.pin"), run: () => gitTogglePin(repo) },
+    { icon: "🗂️", label: t("git.repo.move"), children: categoryItems },
+    { icon: "✏️", label: t("ftp.site.edit"), run: () => gitRepoDialog(repo) },
+    { icon: "⧉", label: t("ftp.site.duplicate"), run: () => gitDuplicateRepo(repo) },
+    { sep: true },
+    { icon: "🗑️", label: t("git.repo.delete"), danger: true, run: () => gitDeleteRepo(repo) },
+  ], x, y);
+}
+
+/* ------------------------------------------------------- formulaire dépôt */
+
+function gitCategoryOptionsHtml(selected, excludeId) {
+  const excluded = excludeId ? gitDescendants(excludeId) : new Set();
+  let html = `<option value="">${esc(t("git.repo.category.none"))}</option>`;
+  for (const row of gitCategoryTree()) {
+    if (excluded.has(String(row.cat.id))) continue;
+    const prefix = row.depth ? "— ".repeat(row.depth) : "";
+    html += `<option value="${esc(row.cat.id)}"${String(selected || "") === String(row.cat.id) ? " selected" : ""}>${esc(prefix + row.cat.icon + " " + row.cat.name)}</option>`;
+  }
+  return html;
+}
+
+function gitRepoDialog(repo) {
+  const editing = repo ? Object.assign({}, repo) : {
+    id: "", name: "", url: "", provider: "github", host: "", description: "",
+    icon: "📦", color: "", category: "", pinned: false,
+  };
+  const modal = gitModal(
+    repo ? t("git.repo.edit") : t("git.repo.new"),
+    repo ? "✏️" : "＋",
+    `<div class="git-repo-preview" data-preview></div>` +
+    `<div class="git-form-grid">` +
+    gitField(t("git.repo.url"), `<input type="text" id="git-repo-url" data-autofocus placeholder="https://github.com/owner/repo" value="${esc(editing.url || "")}">`, t("git.repo.url.sub")) +
+    gitField(t("git.repo.provider"), `<select id="git-repo-provider">${GIT_PROVIDER_ORDER.map((key) => `<option value="${key}"${editing.provider === key ? " selected" : ""}>${esc(gitProviderInfo(key).label)}</option>`).join("")}</select>`) +
+    gitField(t("git.repo.host"), `<input type="text" id="git-repo-host" placeholder="${esc(gitProviderInfo(editing.provider).host || "")}" value="${esc(editing.host || "")}">`, t("git.repo.host.sub")) +
+    gitField(t("git.repo.name"), `<input type="text" id="git-repo-name" value="${esc(editing.name || "")}">`) +
+    gitField(t("git.repo.category"), `<select id="git-repo-category">${gitCategoryOptionsHtml(editing.category)}</select>`) +
+    `</div>` +
+    `<div data-git-pickers class="git-picker-box">${gitIconPickerHtml(GIT_ICONS, editing.icon || "📦")}${gitColorPickerHtml(editing.color || "")}</div>` +
+    gitField(t("git.repo.description"), `<textarea id="git-repo-desc" rows="2" placeholder="${esc(t("git.repo.description.sub"))}">${esc(editing.description || "")}</textarea>`) +
+    `<label class="ftp-toggle git-pin-toggle"><input type="checkbox" id="git-repo-pinned"${editing.pinned ? " checked" : ""}><span>⭐ ${esc(t("git.filter.favorites"))}</span></label>`,
+    `<button type="button" class="btn" data-git-close>${esc(t("common.cancel"))}</button>` +
+    `<button type="button" class="btn primary" data-git-ok>${esc(t("common.save"))}</button>`,
+    true
+  );
+  modal.overlay.querySelectorAll("[data-git-close]").forEach((button) => button.addEventListener("click", () => modal.close()));
+  const urlInput = modal.body.querySelector("#git-repo-url");
+  const providerSelect = modal.body.querySelector("#git-repo-provider");
+  const hostInput = modal.body.querySelector("#git-repo-host");
+  const nameInput = modal.body.querySelector("#git-repo-name");
+  const categorySelect = modal.body.querySelector("#git-repo-category");
+  const descInput = modal.body.querySelector("#git-repo-desc");
+  const pinnedInput = modal.body.querySelector("#git-repo-pinned");
+  const preview = modal.body.querySelector("[data-preview]");
+  const pickerBox = modal.body.querySelector("[data-git-pickers]");
+  pickerBox.dataset.icon = editing.icon || "📦";
+  pickerBox.dataset.color = editing.color || "";
+  const getPickers = gitBindPickers(pickerBox, () => drawPreview());
+  let hostTouched = !!(editing.host && editing.host !== (gitProviderInfo(editing.provider).host || ""));
+
+  function parsed() {
+    return gitParseInput(urlInput.value, providerSelect.value, hostTouched ? hostInput.value : "");
+  }
+  function drawPreview() {
+    const info = parsed();
+    const picks = getPickers();
+    const name = nameInput.value.trim() || info.path.split("/").pop() || t("git.repo.new");
+    const cat = gitCategoryById(categorySelect.value);
+    preview.innerHTML = `<span class="git-icon-wrap"><span class="git-repo-icon${picks.color ? " custom" : ""}" style="${picks.color ? `--repo-color:${picks.color}` : ""}">${esc(picks.icon)}</span>` +
+      `<span class="git-badge p-${esc(info.provider)}">${esc(gitProviderInfo(info.provider).icon || "")}</span></span>` +
+      `<div><strong>${esc(name)}</strong><small>${esc(gitProviderInfo(info.provider).label)} · ${esc(info.host || "—")}/${esc(info.path || "…")}</small>` +
+      (cat ? `<small>${esc(cat.icon + " " + cat.name)}</small>` : "") + `</div>`;
+  }
+  function syncFromUrl() {
+    const rawInfo = gitParseInput(urlInput.value, "", hostTouched ? hostInput.value : "");
+    const detected = gitDetectProvider(rawInfo.host);
+    if (detected && providerSelect.value !== detected) {
+      providerSelect.value = detected;
+      if (!hostTouched) hostInput.value = "";
+    }
+    hostInput.placeholder = gitProviderInfo(providerSelect.value).host || "";
+    drawPreview();
+  }
+  urlInput.addEventListener("input", syncFromUrl);
+  providerSelect.addEventListener("change", () => {
+    hostInput.placeholder = gitProviderInfo(providerSelect.value).host || "";
+    if (!hostTouched) hostInput.value = "";
+    drawPreview();
+  });
+  hostInput.addEventListener("input", () => { hostTouched = hostInput.value.trim() !== ""; drawPreview(); });
+  nameInput.addEventListener("input", drawPreview);
+  categorySelect.addEventListener("change", drawPreview);
+  drawPreview();
+
+  modal.foot.querySelector("[data-git-ok]").addEventListener("click", async () => {
+    const info = parsed();
+    if (!info.path || info.path.split("/").filter(Boolean).length < 2) {
+      toast(t("git.repo.url.sub"));
+      urlInput.focus();
+      return;
+    }
+    const picks = getPickers();
+    const payload = {
+      action: "save",
+      id: editing.id || "",
+      url: urlInput.value.trim() || info.path,
+      provider: providerSelect.value,
+      host: hostTouched ? hostInput.value.trim() : "",
+      name: nameInput.value.trim(),
+      description: descInput.value.trim(),
+      icon: picks.icon || "📦",
+      color: picks.color || "",
+      category: categorySelect.value || "",
+      pinned: pinnedInput.checked,
+    };
+    try {
+      await api("/api/git/repos", { method: "POST", body: payload });
+      modal.close();
+      toast(t("git.repo.saved"));
+      await gitReloadAndRender();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  setTimeout(() => { if (urlInput) urlInput.focus(); if (urlInput && urlInput.select) urlInput.select(); }, 80);
+}
+
+/* ------------------------------------------------------------- catégories */
+
+function gitCategoryMenu(cat, x, y) {
+  gitOpenMenu([
+    { icon: "✏️", label: t("git.category.edit"), run: () => gitCategoryDialog(cat) },
+    { icon: "＋", label: t("git.category.sub"), run: () => gitCategoryDialog({ parent: cat.id }) },
+    { sep: true },
+    { icon: "🗑️", label: t("git.category.delete"), danger: true, run: () => gitDeleteCategory(cat) },
+  ], x, y);
+}
+
+function gitDeleteCategory(cat) {
+  const reopen = !!document.querySelector(".git-categories-modal");
+  ftpConfirm(
+    t("git.category.delete.title"),
+    `<p>${esc(t("git.category.delete.body", { name: cat.name }))}</p>`,
+    t("git.category.delete"),
+    async () => {
+      try {
+        await api("/api/git/categories", { method: "POST", body: { action: "delete", id: cat.id } });
+        toast(t("git.category.deleted"));
+        if (String(state.git.category) === String(cat.id)) state.git.category = "all";
+        await loadGit();
+        if (state.section === "git") renderGitMain();
+        if (reopen) gitCategoriesDialog();
+      } catch (err) { toast(err.message); }
+    }
+  );
+}
+
+function gitCategoriesDialog() {
+  const modal = gitModal(
+    t("git.categories.manage"), "🗂️",
+    `<div class="git-cat-manage"></div>`,
+    `<button type="button" class="btn" data-git-close>${esc(t("common.close"))}</button>` +
+    `<button type="button" class="btn primary" data-cat-new>＋ ${esc(t("git.category.new"))}</button>`,
+    true
+  );
+  modal.overlay.classList.add("git-categories-modal");
+  modal.overlay.querySelectorAll("[data-git-close]").forEach((button) => button.addEventListener("click", () => modal.close()));
+  const holder = modal.body.querySelector(".git-cat-manage");
+  const rows = gitCategoryTree();
+  const repos = state.git.repos || [];
+  if (!rows.length) {
+    holder.innerHTML = `<div class="ftp-empty"><div class="ftp-empty-art">🗂️</div><p class="sub">${esc(t("git.category.empty"))}</p></div>`;
+  } else {
+    holder.innerHTML = rows.map((row) => {
+      const cat = row.cat;
+      const count = repos.filter((repo) => gitDescendants(cat.id).has(String(repo.category || ""))).length;
+      return `<div class="git-cat-row" data-cat="${esc(cat.id)}" style="--cat-color:${esc(cat.color || "")};padding-inline-start:${12 + row.depth * 18}px">` +
+        `<span class="git-cat-ico">${esc(cat.icon || "🗂️")}</span>` +
+        `<div class="git-cat-text"><strong>${esc(cat.name)}</strong><small>${esc(row.path.join(" / "))} · ${esc(t("git.count", { count }))}</small></div>` +
+        `<div class="inline">` +
+        `<button type="button" class="ftp-icon-btn" data-cat-sub title="${esc(t("git.category.sub"))}">＋</button>` +
+        `<button type="button" class="ftp-icon-btn" data-cat-edit title="${esc(t("git.category.edit"))}">✏️</button>` +
+        `<button type="button" class="ftp-icon-btn" data-cat-del title="${esc(t("git.category.delete"))}">🗑️</button>` +
+        `</div></div>`;
+    }).join("");
+    holder.addEventListener("click", (event) => {
+      const row = event.target.closest("[data-cat]");
+      if (!row) return;
+      const cat = gitCategoryById(row.dataset.cat);
+      if (!cat) return;
+      if (event.target.closest("[data-cat-edit]")) { modal.close(); gitCategoryDialog(cat); return; }
+      if (event.target.closest("[data-cat-sub]")) { modal.close(); gitCategoryDialog({ parent: cat.id }); return; }
+      if (event.target.closest("[data-cat-del]")) { gitDeleteCategory(cat); return; }
+    });
+  }
+  modal.foot.querySelector("[data-cat-new]").addEventListener("click", () => { modal.close(); gitCategoryDialog(null); });
+}
+
+function gitCategoryDialog(cat) {
+  const editing = cat ? Object.assign({}, cat) : { id: "", name: "", icon: "🗂️", color: "", parent: "" };
+  const modal = gitModal(
+    editing.id ? t("git.category.edit") : (editing.parent ? t("git.category.sub") : t("git.category.new")),
+    "🗂️",
+    `<div data-preview class="git-repo-preview"></div>` +
+    gitField(t("git.category.name"), `<input type="text" id="git-cat-name" data-autofocus value="${esc(editing.name || "")}" maxlength="60">`) +
+    gitField(t("git.category.parent"), `<select id="git-cat-parent">${gitCategoryOptionsHtml(editing.parent || "", editing.id || "")}</select>`) +
+    `<div data-git-pickers class="git-picker-box">${gitIconPickerHtml(GIT_CATEGORY_ICONS, editing.icon || "🗂️")}${gitColorPickerHtml(editing.color || "")}</div>`,
+    `<button type="button" class="btn" data-git-cancel>${esc(t("common.back"))}</button>` +
+    `<button type="button" class="btn primary" data-git-ok>${esc(t("common.save"))}</button>`,
+    false
+  );
+  const nameInput = modal.body.querySelector("#git-cat-name");
+  const parentSelect = modal.body.querySelector("#git-cat-parent");
+  const preview = modal.body.querySelector("[data-preview]");
+  const pickerBox = modal.body.querySelector("[data-git-pickers]");
+  pickerBox.dataset.icon = editing.icon || "🗂️";
+  pickerBox.dataset.color = editing.color || "";
+  const getPickers = gitBindPickers(pickerBox, () => drawPreview());
+  function drawPreview() {
+    const picks = getPickers();
+    preview.innerHTML = `<span class="git-cat-ico big${picks.color ? " custom" : ""}" style="${picks.color ? `--cat-color:${picks.color}` : ""}">${esc(picks.icon)}</span>` +
+      `<div><strong>${esc(nameInput.value.trim() || t("git.category.new"))}</strong><small>${esc(parentSelect.value ? gitCategoryName(parentSelect.value) : t("git.category.root"))}</small></div>`;
+  }
+  nameInput.addEventListener("input", drawPreview);
+  parentSelect.addEventListener("change", drawPreview);
+  drawPreview();
+  const back = () => { modal.close(); gitCategoriesDialog(); };
+  modal.overlay.querySelectorAll("[data-git-close], [data-git-cancel]").forEach((button) => button.addEventListener("click", back));
+  modal.foot.querySelector("[data-git-ok]").addEventListener("click", async () => {
+    const picks = getPickers();
+    const name = nameInput.value.trim();
+    if (!name) { toast(t("git.category.name")); nameInput.focus(); return; }
+    try {
+      await api("/api/git/categories", { method: "POST", body: {
+        action: "save", id: editing.id || "", name, parent: parentSelect.value || "",
+        icon: picks.icon || "🗂️", color: picks.color || "",
+      } });
+      toast(t("git.category.saved"));
+      await loadGit();
+      if (state.section === "git") renderGitMain();
+      modal.close();
+      gitCategoriesDialog();
+    } catch (err) { toast(err.message); }
+  });
+}
+
+/* ----------------------------------------------------------------- jetons */
+
+function gitTokensDialog() {
+  const modal = gitModal(
+    t("git.tokens"), "🔑",
+    `<p class="sub git-tokens-sub">${esc(t("git.tokens.sub"))}</p><div class="git-token-list"></div>`,
+    `<button type="button" class="btn" data-git-close>${esc(t("common.close"))}</button>` +
+    `<button type="button" class="btn primary" data-token-new>＋ ${esc(t("git.token.new"))}</button>`,
+    true
+  );
+  modal.overlay.classList.add("git-tokens-modal");
+  modal.overlay.querySelectorAll("[data-git-close]").forEach((button) => button.addEventListener("click", () => modal.close()));
+  const holder = modal.body.querySelector(".git-token-list");
+  const tokens = state.git.tokens || [];
+  if (!tokens.length) {
+    holder.innerHTML = `<div class="ftp-empty"><div class="ftp-empty-art">🔑</div><p class="sub">${esc(t("git.token.empty"))}</p></div>`;
+  } else {
+    holder.innerHTML = tokens.map((token) => (
+      `<div class="git-token-row" data-token="${esc(token.id)}">` +
+      `${gitProviderBadge(token.provider)}` +
+      `<div class="git-cat-text"><strong>${esc(token.label || gitProviderInfo(token.provider).label)}</strong>` +
+      `<small>${esc(token.host || t("git.token.host.all"))} · ${esc(token.masked || "••••")}</small></div>` +
+      `<div class="inline">` +
+      `<button type="button" class="btn small" data-token-test>🔌 ${esc(t("git.token.test"))}</button>` +
+      `<button type="button" class="ftp-icon-btn" data-token-edit title="${esc(t("ftp.site.edit"))}">✏️</button>` +
+      `<button type="button" class="ftp-icon-btn" data-token-del title="${esc(t("git.token.delete"))}">🗑️</button>` +
+      `</div></div>`
+    )).join("");
+    holder.addEventListener("click", async (event) => {
+      const row = event.target.closest("[data-token]");
+      if (!row) return;
+      const token = tokens.find((item) => String(item.id) === String(row.dataset.token));
+      if (!token) return;
+      if (event.target.closest("[data-token-edit]")) { modal.close(); gitTokenDialog(token); return; }
+      if (event.target.closest("[data-token-del]")) { gitDeleteToken(token); return; }
+      if (event.target.closest("[data-token-test]")) {
+        const button = event.target.closest("[data-token-test]");
+        button.disabled = true;
+        try {
+          const data = await api("/api/git/tokens", { method: "POST", body: { action: "test", id: token.id } });
+          toast(t("git.token.test.ok", { login: data.login || "?" }));
+        } catch (err) { toast(t("git.token.test.fail", { error: err.message })); }
+        finally { button.disabled = false; }
+      }
+    });
+  }
+  modal.foot.querySelector("[data-token-new]").addEventListener("click", () => { modal.close(); gitTokenDialog(null); });
+}
+
+function gitDeleteToken(token) {
+  const reopen = !!document.querySelector(".git-tokens-modal");
+  ftpConfirm(
+    t("git.token.delete.title"),
+    `<p>${esc(t("git.token.delete.body", { label: token.label || token.provider }))}</p>`,
+    t("git.token.delete"),
+    async () => {
+      try {
+        await api("/api/git/tokens", { method: "POST", body: { action: "delete", id: token.id } });
+        toast(t("git.token.deleted"));
+        await loadGit();
+        if (state.section === "git") renderGitMain();
+        if (reopen) gitTokensDialog();
+      } catch (err) { toast(err.message); }
+    }
+  );
+}
+
+function gitTokenDialog(token) {
+  const editing = token ? Object.assign({}, token) : { id: "", provider: "github", host: "", label: "", token: "" };
+  const modal = gitModal(
+    editing.id ? t("git.token.edit") : t("git.token.new"), "🔑",
+    `<div class="git-form-grid">` +
+    gitField(t("git.token.provider"), `<select id="git-token-provider">${GIT_PROVIDER_ORDER.map((key) => `<option value="${key}"${editing.provider === key ? " selected" : ""}>${esc(gitProviderInfo(key).label)}</option>`).join("")}</select>`) +
+    gitField(t("git.token.host"), `<input type="text" id="git-token-host" placeholder="${esc(gitProviderInfo(editing.provider).host || "")}" value="${esc(editing.host || "")}">`, t("git.token.host.sub")) +
+    gitField(t("git.token.label"), `<input type="text" id="git-token-label" value="${esc(editing.label || "")}">`) +
+    `</div>` +
+    gitField(t("git.token.value"), `<input type="password" id="git-token-value" data-autofocus autocomplete="off" placeholder="${esc(editing.id ? t("git.token.keep") : "")}">`, editing.id ? t("git.token.masked", { masked: editing.masked || "••••" }) : "") +
+    `<p class="git-test-line" data-token-status></p>`,
+    `<button type="button" class="btn" data-git-cancel>${esc(t("common.back"))}</button>` +
+    `<button type="button" class="btn" data-token-test>🔌 ${esc(t("git.token.test"))}</button>` +
+    `<button type="button" class="btn primary" data-git-ok>${esc(t("common.save"))}</button>`,
+    false
+  );
+  const providerSelect = modal.body.querySelector("#git-token-provider");
+  const hostInput = modal.body.querySelector("#git-token-host");
+  const labelInput = modal.body.querySelector("#git-token-label");
+  const valueInput = modal.body.querySelector("#git-token-value");
+  const statusLine = modal.body.querySelector("[data-token-status]");
+  providerSelect.addEventListener("change", () => {
+    hostInput.placeholder = gitProviderInfo(providerSelect.value).host || "";
+  });
+  const back = () => { modal.close(); gitTokensDialog(); };
+  modal.overlay.querySelectorAll("[data-git-close], [data-git-cancel]").forEach((button) => button.addEventListener("click", back));
+
+  async function testToken(button) {
+    const value = valueInput.value.trim();
+    if (!value && !editing.id) { toast(t("git.token.empty")); valueInput.focus(); return; }
+    if (button) button.disabled = true;
+    statusLine.className = "git-test-line";
+    statusLine.textContent = t("git.token.testing");
+    try {
+      const data = await api("/api/git/tokens", { method: "POST", body: {
+        action: "test", id: editing.id || "", provider: providerSelect.value, host: hostInput.value.trim(), token: value,
+      } });
+      const text = t("git.token.test.ok", { login: data.login || "?" });
+      statusLine.className = "git-test-line ok";
+      statusLine.textContent = "✓ " + text;
+      toast(text);
+    } catch (err) {
+      const text = t("git.token.test.fail", { error: err.message });
+      statusLine.className = "git-test-line err";
+      statusLine.textContent = "✕ " + text;
+      toast(text);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+  modal.foot.querySelector("[data-token-test]").addEventListener("click", (event) => testToken(event.currentTarget));
+  modal.foot.querySelector("[data-git-ok]").addEventListener("click", async () => {
+    const value = valueInput.value.trim();
+    if (!value && !editing.id) { toast(t("git.token.empty")); valueInput.focus(); return; }
+    try {
+      await api("/api/git/tokens", { method: "POST", body: {
+        action: "save", id: editing.id || "", provider: providerSelect.value,
+        host: hostInput.value.trim(), label: labelInput.value.trim(), token: value,
+      } });
+      toast(t("git.token.saved"));
+      await loadGit();
+      if (state.section === "git") renderGitMain();
+      modal.close();
+      gitTokensDialog();
+    } catch (err) { toast(err.message); }
+  });
+}
+
+/* --------------------------------------------------------------- releases */
+
+async function gitFetchReleases(repoId, refresh) {
+  const data = await api("/api/git/releases", { method: "POST", body: { repo_id: repoId, refresh: refresh !== false } });
+  const index = (state.git.repos || []).findIndex((repo) => String(repo.id) === String(repoId));
+  if (index >= 0) state.git.repos[index] = data.repo;
+  return data.repo;
+}
+
+function gitReleaseBodyHtml(release) {
+  const body = String(release.body || "").trim();
+  if (!body) return "";
+  const shown = body.length > GIT_MAX_BODY ? body.slice(0, GIT_MAX_BODY) + "…" : body;
+  return `<div class="git-release-body">${esc(shown)}</div>`;
+}
+
+function gitReleasesHtml(repo, loading, error) {
+  if (loading) {
+    return `<div class="ftp-empty"><div class="ftp-spinner"></div><p class="sub">${esc(t("git.release.loading"))}</p></div>`;
+  }
+  let html = "";
+  if (error) html += `<div class="git-error-box">⚠️ ${esc(error)}</div>`;
+  const releases = repo.releases || [];
+  if (!releases.length) {
+    return html + `<div class="ftp-empty"><div class="ftp-empty-art">🚀</div><p class="sub">${esc(t("git.release.empty"))}</p></div>`;
+  }
+  html += releases.map((release, index) => {
+    const isLatest = index === 0 && !release.prerelease;
+    const assets = release.assets || [];
+    const assetHtml = assets.length ? assets.map((asset) => (
+      `<div class="git-asset" data-release="${esc(release.tag)}" data-asset="${esc(asset.name)}">` +
+      `<span class="git-asset-ico">${esc(gitAssetEmoji(asset.name))}</span>` +
+      `<div class="git-asset-main"><strong title="${esc(asset.name)}">${esc(asset.name)}</strong>` +
+      `<small>${esc(humanSize(asset.size))}${asset.downloads ? ` · ⬇ ${esc(asset.downloads)}` : ""}</small></div>` +
+      `<div class="inline">` +
+      `<button type="button" class="btn small" data-copy-asset title="${esc(t("git.release.copy"))}">📋</button>` +
+      `<button type="button" class="btn small primary" data-dl-asset>⬇ ${esc(t("git.release.download"))}</button>` +
+      `</div></div>`
+    )).join("") : `<p class="sub git-release-none">${esc(t("git.release.assets.empty"))}</p>`;
+    return `<article class="git-release${release.prerelease ? " pre" : ""}">` +
+      `<div class="git-release-head">` +
+      `<span class="git-tag-pill big">🏷️ ${esc(release.tag)}</span>` +
+      `<div class="git-release-title"><strong>${esc(release.name || release.tag)}</strong>` +
+      `<small>${release.published ? esc(t("git.release.published", { date: gitDate(release.published) })) : ""}${assets.length ? ` · ${esc(t("git.repo.assets", { count: assets.length }))}` : ` · ${esc(t("git.release.no_assets"))}`}</small></div>` +
+      `<div class="git-release-badges">` +
+      (isLatest ? `<span class="chip git-badge-latest">${esc(t("git.release.latest"))}</span>` : "") +
+      (release.prerelease ? `<span class="chip git-badge-pre">${esc(t("git.release.prerelease"))}</span>` : "") +
+      (release.html_url ? `<a class="btn small" href="${esc(release.html_url)}" target="_blank" rel="noopener">${esc(t("git.release.open"))} ↗</a>` : "") +
+      `</div></div>` +
+      gitReleaseBodyHtml(release) +
+      `<div class="git-assets">${assetHtml}</div></article>`;
+  }).join("");
+  return html;
+}
+
+function gitBindReleases(holder, repo) {
+  holder.onclick = async (event) => {
+    const row = event.target.closest("[data-asset]");
+    if (!row) return;
+    const tag = row.dataset.release;
+    const assetName = row.dataset.asset;
+    const release = (repo.releases || []).find((item) => String(item.tag) === tag);
+    const asset = ((release && release.assets) || []).find((item) => String(item.name) === assetName);
+    if (event.target.closest("[data-copy-asset]")) {
+      if (asset) gitCopy(asset.url);
+      return;
+    }
+    const button = event.target.closest("[data-dl-asset]");
+    if (!button || !asset) return;
+    button.disabled = true;
+    try {
+      await api("/api/git/download", { method: "POST", body: { repo_id: repo.id, tag, asset: assetName } });
+      toast(t("git.release.downloaded", { name: assetName }));
+      button.textContent = "✓";
+    } catch (err) {
+      toast(t("git.release.download_fail", { error: err.message }));
+      button.disabled = false;
+    }
+  };
+  holder.oncontextmenu = (event) => {
+    const row = event.target.closest("[data-asset]");
+    if (!row) return;
+    const release = (repo.releases || []).find((item) => String(item.tag) === row.dataset.release);
+    const asset = ((release && release.assets) || []).find((item) => String(item.name) === row.dataset.asset);
+    if (!asset) return;
+    event.preventDefault();
+    gitOpenMenu([
+      { icon: "⬇", label: t("git.release.download"), run: () => row.querySelector("[data-dl-asset]").click() },
+      { icon: "📋", label: t("git.release.copy"), run: () => gitCopy(asset.url) },
+    ], event.clientX, event.clientY);
+  };
+}
+
+function gitOpenReleases(repoId) {
+  const repo = gitRepoById(repoId);
+  if (!repo) return;
+  const modal = gitModal(
+    t("git.repo.releases.title", { name: repo.name }),
+    "🚀",
+    `<div class="git-release-top">` +
+    `<div class="git-release-repo">${gitRepoIconHtml(repo)}` +
+    `<div class="ftp-card-title"><strong>${esc(repo.name)}</strong><small>${esc(repo.path)}</small></div>` +
+    `${gitProviderBadge(repo.provider)}${gitCategoryChip(repo)}` +
+    (repo.stars ? `<span class="chip ftp-tag">⭐ ${esc(repo.stars)}</span>` : "") +
+    `</div>` +
+    `<div class="inline">` +
+    (repo.url ? `<a class="btn small" href="${esc(repo.url)}" target="_blank" rel="noopener">🌐 ${esc(t("git.repo.open"))} ↗</a>` : "") +
+    `<button type="button" class="btn small" data-copy-clone title="${esc(t("git.repo.copy_clone"))}">📋 git clone</button>` +
+    `</div></div>` +
+    `<div class="git-release-list" data-release-list>${gitReleasesHtml(repo, !repo.fetched_at, repo.fetch_error && !(repo.releases || []).length ? repo.fetch_error : "")}</div>`,
+    `<button type="button" class="btn" data-git-close>${esc(t("common.close"))}</button>` +
+    `<button type="button" class="btn primary" data-rel-refresh>⟳ ${esc(t("ftp.refresh"))}</button>`,
+    true
+  );
+  modal.overlay.classList.add("git-releases-modal");
+  modal.overlay.querySelectorAll("[data-git-close]").forEach((button) => button.addEventListener("click", () => modal.close()));
+  const list = modal.body.querySelector("[data-release-list]");
+  const copyClone = modal.body.querySelector("[data-copy-clone]");
+  if (copyClone) copyClone.addEventListener("click", () => gitCopy(`git clone ${repo.clone_url}`));
+
+  let current = repo;
+  gitBindReleases(list, current);
+
+  async function reload(showSpinner) {
+    if (showSpinner) list.innerHTML = gitReleasesHtml(current, true, "");
+    let error = "";
+    try {
+      current = await gitFetchReleases(repoId, true);
+    } catch (err) {
+      error = err.message;
+    }
+    if (document.body.contains(list)) {
+      list.innerHTML = gitReleasesHtml(current, false, error);
+      gitBindReleases(list, current);
+    }
+    if (state.section === "git") renderGitMain();
+  }
+
+  if (!repo.fetched_at) {
+    reload(false);
+  }
+  modal.foot.querySelector("[data-rel-refresh]").addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    reload(true).finally(() => { button.disabled = false; });
+  });
 }
 
 /* --------------------------------------------------------------- torrents */

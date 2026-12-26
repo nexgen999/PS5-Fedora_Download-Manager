@@ -138,6 +138,7 @@ class DownloadManager:
         self._queue: "queue.Queue[int]" = queue.Queue()
         self._flags: dict[int, threading.Event] = {}
         self._reasons: dict[int, str] = {}
+        self._headers: dict[int, dict[str, str]] = {}
         self._last_emit: dict[int, float] = {}
         self._started: dict[int, float] = {}
         self._last_bytes: dict[int, tuple[float, int]] = {}
@@ -375,6 +376,7 @@ class DownloadManager:
         kind: str | None = None,
         quality: str | None = None,
         audio_format: str | None = None,
+        headers: dict[str, str] | None = None,
     ) -> DownloadItem:
         url = str(url or "").strip()
         explicit = str(kind or "").strip().lower()
@@ -429,6 +431,8 @@ class DownloadManager:
             self._items.append(item)
             self._flags[item.id] = threading.Event()
             self._reasons.pop(item.id, None)
+            if headers:
+                self._headers[item.id] = dict(headers)
             self._changed(persist=True)
         self._queue.put(item.id)
         return item
@@ -512,6 +516,7 @@ class DownloadManager:
             self._items = [entry for entry in self._items if entry.id != item_id]
             self._flags.pop(item_id, None)
             self._reasons.pop(item_id, None)
+            self._headers.pop(item_id, None)
             if item.kind == "video":
                 self._remove_partial_video(item)
             elif item.status != "done":
@@ -536,9 +541,12 @@ class DownloadManager:
     def clear_finished(self) -> None:
         """Retire de la liste les terminés et annulés. Les fichiers restent sur le disque."""
         with self._lock:
+            removed = [item.id for item in self._items if item.status in ("done", "cancelled")]
             self._items = [
                 item for item in self._items if item.status not in ("done", "cancelled")
             ]
+            for item_id in removed:
+                self._headers.pop(item_id, None)
             self._changed(persist=True)
 
     def _remove_part(self, item: DownloadItem) -> None:
@@ -727,7 +735,7 @@ class DownloadManager:
         flag: threading.Event,
     ) -> int:
         """HTTP direct, page d'hébergeur résolue, ou FTP."""
-        headers: dict[str, str] = {}
+        headers: dict[str, str] = dict(self._headers.get(item.id) or {})
         url = item.url
         resolved = hosters.resolve(
             url, user_agent=self.http_user_agent, gofile_token=self.gofile_token

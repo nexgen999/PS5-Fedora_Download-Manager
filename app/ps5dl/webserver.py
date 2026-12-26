@@ -33,6 +33,12 @@ Routes JSON (/api/...) :
   POST /api/ftp/download    {"site_id", "path"}  (ajoute au gestionnaire)
   POST /api/ftp/upload      {"site_id", "local", "remote_dir"}  (fichier ou dossier)
   POST /api/ftp/local/mkdir | rename | delete | chmod | open
+  GET  /api/git/repos       dépôts, catégories, jetons (masqués), fournisseurs
+  POST /api/git/repos       {"action": "save"|"delete"|"duplicate"|"move"|"pin"|"refresh"|"refresh_all"|"clear_cache", ...}
+  POST /api/git/releases    {"repo_id", "refresh"}  (releases + assets)
+  POST /api/git/categories  {"action": "save"|"delete", ...}
+  POST /api/git/tokens      {"action": "save"|"delete"|"test", ...}
+  POST /api/git/download    {"repo_id", "tag", "asset"}  (ajoute au gestionnaire)
   POST /api/uninstall
 """
 
@@ -43,7 +49,6 @@ import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -513,6 +518,101 @@ class Handler(BaseHTTPRequestHandler):
                     return 200, {"ok": True, "path": target}
             except ftp_mod.FtpError as exc:
                 raise ValueError(str(exc)) from exc
+            return 404, {"ok": False, "error": "route inconnue"}
+        if path.startswith("/api/git/") and method in ("GET", "POST"):
+            from . import git as git_mod
+
+            if controller.git is None:
+                raise ValueError("Gestionnaire de dépôts Git indisponible")
+            manager = controller.git
+            if path == "/api/git/repos" and method == "GET":
+                return 200, {
+                    "ok": True,
+                    "repos": manager.repos(),
+                    "categories": manager.categories(),
+                    "tokens": manager.tokens(),
+                    "providers": git_mod.PROVIDERS,
+                    "summary": manager.summary(),
+                }
+            if path == "/api/git/repos" and method == "POST":
+                action = str(body.get("action") or "save")
+                repo_id = str(body.get("id") or "")
+                try:
+                    if action == "delete":
+                        return 200, {"ok": True, "done": manager.delete_repo(repo_id)}
+                    if action == "duplicate":
+                        return 200, {"ok": True, "repo": manager.duplicate_repo(repo_id)}
+                    if action == "move":
+                        return 200, {"ok": True, "repo": manager.move_repo(repo_id, str(body.get("category") or ""))}
+                    if action == "pin":
+                        return 200, {"ok": True, "repo": manager.set_pinned(repo_id, bool(body.get("pinned")))}
+                    if action == "refresh":
+                        return 200, {"ok": True, "repo": manager.refresh_repo(repo_id)}
+                    if action == "refresh_all":
+                        return 200, {"ok": True, **manager.refresh_all()}
+                    if action == "clear_cache":
+                        return 200, {"ok": True, "count": manager.clear_cache(repo_id or None)}
+                    saved = manager.save_repo(body)
+                    return 200, {"ok": True, "repo": saved}
+                except git_mod.GitError as exc:
+                    raise ValueError(str(exc)) from exc
+            if path == "/api/git/releases" and method == "POST":
+                repo_id = str(body.get("repo_id") or "")
+                try:
+                    if body.get("refresh", True):
+                        repo = manager.refresh_repo(repo_id)
+                    else:
+                        repo = manager.repo(repo_id)
+                        if not repo.get("fetched_at"):
+                            repo = manager.refresh_repo(repo_id)
+                except git_mod.GitError as exc:
+                    raise ValueError(str(exc)) from exc
+                return 200, {"ok": True, "repo": repo}
+            if path == "/api/git/categories" and method == "POST":
+                action = str(body.get("action") or "save")
+                try:
+                    if action == "delete":
+                        return 200, {"ok": True, "done": manager.delete_category(str(body.get("id") or ""))}
+                    saved_cat = manager.save_category(body)
+                    return 200, {"ok": True, "category": saved_cat, "categories": manager.categories()}
+                except git_mod.GitError as exc:
+                    raise ValueError(str(exc)) from exc
+            if path == "/api/git/tokens" and method == "POST":
+                action = str(body.get("action") or "save")
+                try:
+                    if action == "delete":
+                        return 200, {"ok": True, "done": manager.delete_token(str(body.get("id") or ""))}
+                    if action == "test":
+                        token_value = str(body.get("token") or "").strip()
+                        provider = str(body.get("provider") or "").strip()
+                        host = str(body.get("host") or "").strip()
+                        token_id = str(body.get("id") or "")
+                        if token_id and not token_value:
+                            for entry in manager.tokens(mask=False):
+                                if str(entry.get("id")) == token_id:
+                                    token_value = str(entry.get("token") or "")
+                                    provider = provider or str(entry.get("provider") or "")
+                                    host = host or str(entry.get("host") or "")
+                                    break
+                        result = manager.test_token(provider, host, token_value)
+                        return 200, {"ok": True, **result}
+                    saved_token = manager.save_token(body)
+                    return 200, {"ok": True, "token": saved_token, "tokens": manager.tokens()}
+                except git_mod.GitError as exc:
+                    raise ValueError(str(exc)) from exc
+            if path == "/api/git/download" and method == "POST":
+                try:
+                    spec = manager.asset_spec(
+                        str(body.get("repo_id") or ""),
+                        str(body.get("tag") or ""),
+                        str(body.get("asset") or ""),
+                    )
+                except git_mod.GitError as exc:
+                    raise ValueError(str(exc)) from exc
+                item = controller.downloads.add(
+                    spec["url"], name=spec["name"], kind="http", headers=spec["headers"]
+                )
+                return 200, {"ok": True, "item": item.to_dict()}
             return 404, {"ok": False, "error": "route inconnue"}
         if path.startswith("/api/downloads/") and method == "POST":
             action = path.rsplit("/", 1)[-1]

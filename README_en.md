@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.7-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.8-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -47,6 +47,18 @@ App-specific features:
   row), **rename**, **chmod** (r/w/x boxes or octal code), upload / download
   (files and folders), new folder, delete, copy path. Direct `ftp://`
   addresses still work.
+- **Git repositories** (application window **and** web page): new menu to add
+  **GitHub, GitLab, Gitea and Forgejo** repositories (self-hosted hosts
+  accepted), with custom icon and server badge. **Releases and assets**: view
+  releases, the "Latest" badge and notes, then **download the asset of your
+  choice** (token passed to private repositories). **Categories and
+  subcategories** (unlimited tree, icon, colour), **three views** (tiles,
+  list, table), search, server filter, favourites, "No category". Fully
+  **editable repositories**: address, server, host, name, description, icon,
+  colour, category; duplicate, delete, **move** ("Move to" submenu), copy the
+  link or `git clone`, open on the server, refresh. **Access tokens** per
+  server and per host (add, real test, edit keeping the token, delete, masked
+  display, local storage with mode 600).
 - **Torrents**: dedicated tab with table, magnet links and `.torrent` files
   (libtorrent), pause, resume, remove.
 - **Video and streaming**: YouTube and every site supported by **yt-dlp**,
@@ -73,6 +85,22 @@ App-specific features:
 | --- | --- |
 | ![FTP explorer](docs/screenshots/mockup-web-ftp-en.png) | ![FTP chmod](docs/screenshots/mockup-web-ftp-chmod.png) |
 
+| Git repositories: tiles | Git repositories: menu and "Move to" submenu |
+| --- | --- |
+| ![Git repositories](docs/screenshots/web-git-tiles-fr.png) | ![Git menu](docs/screenshots/web-git-menu-fr.png) |
+
+| Git repositories: releases and assets | Git repositories: categories and subcategories |
+| --- | --- |
+| ![Git releases](docs/screenshots/web-git-releases-fr.png) | ![Git categories](docs/screenshots/web-git-categories-fr.png) |
+
+| Git repositories: access tokens | Git repositories: table |
+| --- | --- |
+| ![Git tokens](docs/screenshots/web-git-tokens-fr.png) | ![Git table](docs/screenshots/web-git-table-fr.png) |
+
+| Git repositories: dark mode | Git repositories: mobile |
+| --- | --- |
+| ![Git dark](docs/screenshots/web-git-dark-fr.png) | ![Git mobile](docs/screenshots/web-git-mobile-fr.png) |
+
 | Settings by category | Torrents |
 | --- | --- |
 | ![Settings](docs/screenshots/mockup-web-settings-en.png) | ![Torrents](docs/screenshots/mockup-web-torrents-en.png) |
@@ -95,7 +123,7 @@ App-specific features:
 
 ### GTK window
 
-The GTK window screenshots will be retaken on Fedora with the new interface (download table, FTP, torrents). See also the guide [`docs/en/guide.md`](docs/en/guide.md).
+The GTK window screenshots will be retaken on Fedora with the new interface (download table, FTP, Git repositories, torrents). Captures below are in French. See also the guide [`docs/en/guide.md`](docs/en/guide.md).
 
 ## Installation
 
@@ -131,8 +159,8 @@ Your settings (`~/.config/ps5-download-manager`), history and downloads
 
 - **Title and icon** of the app always at the top centre.
 - Top right: **version**, **update button**, **terminal icon**.
-- **Sidebar** with "Home" first, then **Downloads**, **FTP**, **Torrents** and
-  **History**.
+- **Sidebar** with "Home" first, then **Downloads**, **FTP**, **Git repositories**,
+  **Torrents** and **History**.
 - **Home with 3 tabs**: Information, Updates, Settings.
 - **Terminal as a full page**, **release notes full screen**, **progress bar**
   always available.
@@ -142,7 +170,8 @@ Your settings (`~/.config/ps5-download-manager`), history and downloads
 - **Automatic update** from GitHub Releases (fallback to `version.txt`).
 - **Web control** on the local network, default port **8787** (Synology /
   macOS style, usable on a tablet): dashboard with quick actions, settings,
-  downloads, FTP, torrents, terminal, updates, optional account.
+  downloads, FTP, Git repositories (releases and assets), torrents, terminal,
+  updates, optional account.
 - **Uninstall** inside the app, with confirmation.
 
 ## Requirements

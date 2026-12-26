@@ -33,6 +33,7 @@ class DownloadManagerApplication(Adw.Application):
         self.controller: Controller | None = None
         self.server: WebServer | None = None
         self.theme: ThemeSync | None = None
+        self._restarting = False
         self.connect("shutdown", self._on_shutdown)
 
     def do_activate(self) -> None:  # noqa: N802 - API GTK
@@ -123,11 +124,24 @@ class DownloadManagerApplication(Adw.Application):
         return False
 
     def restart_app(self) -> None:
-        """Relance l'application sur la nouvelle version, puis ferme l'ancienne."""
+        """Relance l'application sur la nouvelle version, puis ferme l'ancienne.
+
+        Un seul redémarrage par lancement : l'événement « restart » est reçu
+        par la fenêtre et par l'application, et le poser deux fois ouvrait
+        deux fenêtres.
+        """
+        if self._restarting:
+            return
+        self._restarting = True
+        if self.controller is not None and not self.controller.config.get("auto_restart"):
+            self.controller.log(i18n.T("updates.restart.manual"), "info")
+            self.quit()
+            return
         launcher = paths.launcher_path()
         try:
             subprocess.Popen([launcher], start_new_session=True, close_fds=True)
         except OSError as exc:
+            self._restarting = False
             if self.controller is not None:
                 self.controller.log(str(exc), "err")
             return
