@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.2-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.3-blue">
   <img alt="licence" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -69,21 +69,21 @@ Fonctions propres à l'application :
 | --- | --- |
 | ![Réglages](docs/screenshots/mockup-web-reglages.png) | ![Torrents](docs/screenshots/mockup-web-torrents.png) |
 
-| Terminal | Actions |
+| Terminal | Mises à jour |
 | --- | --- |
-| ![Terminal](docs/screenshots/mockup-web-terminal.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
+| ![Terminal](docs/screenshots/mockup-web-terminal.png) | ![Mises à jour](docs/screenshots/mockup-web-updates.png) |
 
-| Mises à jour | Connexion |
+| Connexion | Compte |
 | --- | --- |
-| ![Mises à jour](docs/screenshots/mockup-web-updates.png) | ![Connexion](docs/screenshots/mockup-web-connexion.png) |
+| ![Connexion](docs/screenshots/mockup-web-connexion.png) | ![Compte](docs/screenshots/mockup-web-compte.png) |
 
-| Compte | Tablette (820 px) |
+| Tablette (820 px) | Mode sombre |
 | --- | --- |
-| ![Compte](docs/screenshots/mockup-web-compte.png) | ![Tablette](docs/screenshots/mockup-web-tablette.png) |
+| ![Tablette](docs/screenshots/mockup-web-tablette.png) | ![Mode sombre](docs/screenshots/mockup-web-sombre.png) |
 
-| Mode sombre | Arabe (droite à gauche) |
-| --- | --- |
-| ![Mode sombre](docs/screenshots/mockup-web-sombre.png) | ![Arabe](docs/screenshots/mockup-web-rtl.png) |
+| Arabe (droite à gauche) |
+| --- |
+| ![Arabe](docs/screenshots/mockup-web-rtl.png) |
 
 ### Fenêtre GTK
 
@@ -134,8 +134,8 @@ téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
 - **Mise à jour automatique** depuis GitHub Releases (repli sur `version.txt`).
 - **Contrôle web** sur le réseau local, port **8787** par défaut (style
   Synology / macOS, utilisable sur tablette) : réglages par catégorie,
-  téléchargements en tableau, FTP en deux volets, torrents, actions, terminal,
-  mises à jour, compte facultatif.
+  tableau de bord avec actions rapides, téléchargements en tableau, FTP en
+  deux volets, torrents, terminal, mises à jour, compte facultatif.
 - **Désinstallation** dans l'application, avec confirmation.
 
 ## Prérequis

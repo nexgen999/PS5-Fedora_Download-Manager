@@ -3,7 +3,7 @@
 This guide completes the presentation in the [README](../../README_en.md).
 It is in English; the French version is in [docs/fr/guide.md](../fr/guide.md).
 
-Application version: **0.0.2**.
+Application version: **0.0.3**.
 
 ## 1. Overview
 
@@ -39,9 +39,9 @@ What the installer does:
 - it copies the app to `~/.local/share/ps5-download-manager`;
 - it creates the link `~/.local/bin/ps5-download-manager`;
 - it adds the menu entry (`~/.local/share/applications`) and the icons;
-- it installs missing packages (Python 3, PyGObject, GTK 4, Libadwaita) with
-  `dnf` after the graphical admin password request (`pkexec`). Nothing to
-  look for.
+- it installs missing packages (Python 3, PyGObject, GTK 4, Libadwaita,
+  libtorrent, yt-dlp, ffmpeg, megatools) with `dnf` after **one single**
+  graphical admin password request (`pkexec`). Nothing to look for.
 
 Only the app files are copied: code, languages, icons, web page, version and
 license. Never the documentation.
@@ -50,7 +50,7 @@ license. Never the documentation.
 
 - **RPM**: `ps5-download-manager-<version>.rpm` (or `-latest.rpm`) on GitHub
   releases. Install:
-  `sudo dnf install ./ps5-download-manager-0.0.2-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.3-1.fc41.noarch.rpm`.
 - **Light AppImage**: `ps5-download-manager-<version>-x86_64.AppImage`. Make it
   executable and run it. It contains the app and uses Python 3 and GTK 4 from
   the system; if a package is missing, the app installs it. If FUSE is not
@@ -82,7 +82,7 @@ license. Never the documentation.
 ### 4.1 Header
 
 - **Centre**: the app icon and title.
-- **Right**: the version (`v0.0.2`), the update button (arrow icon), the
+- **Right**: the version (`v0.0.3`), the update button (arrow icon), the
   terminal icon.
 
 ### 4.2 Sidebar
@@ -159,7 +159,8 @@ Turkish, Moroccan Arabic.
   hashed (PBKDF2-SHA256, 200,000 rounds). After that, the page asks for login;
   "Remove the password" restores open access.
 - The web page has a dashboard style (Synology / macOS type), usable on a
-  tablet: dashboard, settings, actions, downloads, terminal, updates, account,
+  tablet: dashboard (overview, quick actions, active transfers, recent
+  history), settings, downloads, FTP, torrents, terminal, updates, account,
   application (including uninstall).
 - Every change made on the web page applies at once in the window, and the
   other way round.
@@ -196,14 +197,25 @@ downloads folder.
 ### 8.2 History page
 
 Lists finished downloads: name, date, size, folder. The folder button opens
-the file folder; the trash button in the top bar clears the history. History
-is kept in `~/.local/state/ps5-download-manager/downloads.json` (100 entries
-maximum).
+the file folder. The **Clear history** button at the top of the page (or the
+trash button in the top bar) empties the list after confirmation; files stay
+on the disk. History is kept in
+`~/.local/state/ps5-download-manager/downloads.json` (100 entries maximum).
 
 ### 8.3 Actions (web page)
 
-The same actions are available on the web page: open folder, pause all, resume
-all, remove finished from the list (files kept), clear history.
+The web page has no Actions tab: each action is in its right place.
+
+- **Dashboard**: indicators (active downloads, torrents, total speed, history),
+  quick actions (Start Queue, Stop Queue, Stop All, Open folder, Remove
+  finished from the list, Clear history), tool status (yt-dlp, ffmpeg,
+  libtorrent, FTP), active transfers and recent history.
+- **Downloads** and **Torrents**: their toolbars (add, start, stop, open
+  folder, settings, remove, delete).
+- **Updates**: check and install the update.
+
+The Downloads, Torrents and FTP pages use the full available width; the FTP
+two-pane view splits the width in equal parts.
 
 ## 9. Settings
 

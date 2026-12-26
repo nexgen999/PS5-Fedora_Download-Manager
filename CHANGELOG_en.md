@@ -6,6 +6,35 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.3 — 2026-12-26
+
+### Wider window
+
+- Downloads, Torrents and FTP pages use the full window width (24 px margin).
+  Text pages (Home, History) stay centred at 980 px.
+- FTP: both panes (local / remote) share the width in equal parts at open.
+
+### History
+
+- **Clear history** button at the top of the History page, with confirmation;
+  files stay on the disk. The top-bar trash button also asks for confirmation.
+
+### Web page
+
+- New **dashboard**: status banner (version, update, account), indicators
+  (active downloads, torrents, total speed, history), quick actions, tool
+  status (yt-dlp, ffmpeg, libtorrent, FTP), active transfers and recent
+  history.
+- The **Actions** tab is removed: actions are in the dashboard quick actions
+  and in the Downloads and Torrents toolbars.
+
+### One-shot install
+
+- One single password prompt for all missing packages (interface and tools
+  together).
+- If the grouped install fails, per-package retries run in the same admin
+  session, without asking for the password again.
+
 ## 0.0.2 — 2026-12-26
 
 ### Automatic tool install

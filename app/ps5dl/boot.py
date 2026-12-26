@@ -59,7 +59,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ok and not runtime_missing else 1
 
     if os.environ.get("PS5DL_SKIP_DEPS") != "1":
-        ok, remaining_packages = deps.ensure_gui_dependencies()
+        # Interface et outils des téléchargements : tout est installé en une
+        # seule commande dnf, donc une seule demande de mot de passe.
+        # Un outil qui échoue (ffmpeg sans RPM Fusion, pas de pkexec) ne
+        # bloque pas l'application.
+        try:
+            ok, remaining_packages, runtime_missing = deps.ensure_all_dependencies()
+        except Exception as exc:  # noqa: BLE001
+            print("Dépendances : " + str(exc), file=sys.stderr)
+            remaining_packages = deps.missing_gui_packages()
+            ok = not remaining_packages
+            runtime_missing = []
         if not ok:
             names = " ".join(remaining_packages)
             deps.show_error(
@@ -67,12 +77,11 @@ def main(argv: list[str] | None = None) -> int:
                 _BILINGUAL_DEP_ERROR.format(packages=names),
             )
             return 1
-        # Outils des téléchargements : installés au lancement s'ils manquent.
-        # Un échec (ffmpeg sans RPM Fusion, pas de pkexec) ne bloque pas l'app.
-        try:
-            deps.ensure_runtime_dependencies()
-        except Exception as exc:  # noqa: BLE001
-            print("Outils de téléchargement : " + str(exc), file=sys.stderr)
+        if runtime_missing:
+            print(
+                "Outils de téléchargement encore manquants : " + ", ".join(runtime_missing),
+                file=sys.stderr,
+            )
 
     try:
         from . import app as gui_app

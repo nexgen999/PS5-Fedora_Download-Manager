@@ -76,11 +76,24 @@ def missing_runtime_packages() -> list[str]:
     return [package for package, check in _RUNTIME_CHECKS if not _has(check)]
 
 
+# Script lancé une seule fois avec les droits admin : il installe d'abord
+# tous les paquets ensemble, puis retente chaque paquet seul si le groupe a
+# échoué (paquet absent des dépôts). Une seule demande de mot de passe.
+_INSTALL_SCRIPT = (
+    'dnf_bin="$1"; shift\n'
+    'if "$dnf_bin" install -y "$@"; then exit 0; fi\n'
+    'status=0\n'
+    'for pkg in "$@"; do "$dnf_bin" install -y "$pkg" || status=1; done\n'
+    'exit "$status"\n'
+)
+
+
 def install_packages(packages: list[str], log: Log | None = None) -> bool:
     """Installe des paquets Fedora avec dnf (et pkexec si besoin).
 
-    Si l'installation groupée échoue (un paquet absent des dépôts), chaque
-    paquet est retenté seul pour que les autres soient installés quand même.
+    Tout se fait en une seule commande : une seule demande de mot de passe,
+    même si l'installation groupée échoue et que chaque paquet est retenté
+    seul (le nouvel essai reste dans la même session administrateur).
     """
     say = log or print
     if not packages:
@@ -89,32 +102,24 @@ def install_packages(packages: list[str], log: Log | None = None) -> bool:
     if not dnf:
         say("dnf introuvable : installe à la main : sudo dnf install " + " ".join(packages))
         return False
-    base = [dnf, "install", "-y"]
+    shell = shutil.which("sh") or "/bin/sh"
+    command = [shell, "-c", _INSTALL_SCRIPT, "ps5dl", dnf, *packages]
     if os.geteuid() != 0:
         pkexec = shutil.which("pkexec")
         if not pkexec:
             say("Mot de passe admin requis : lance sudo dnf install " + " ".join(packages))
             return False
-        base = [pkexec, *base]
-
-    def _run(names: list[str]) -> bool:
-        say("Installation des dépendances : " + " ".join(names))
-        try:
-            result = subprocess.run([*base, *names], check=False)
-        except OSError as exc:
-            say(f"Échec de l'installation : {exc}")
-            return False
-        return result.returncode == 0
-
-    if _run(packages):
-        return True
-    if len(packages) == 1:
+        command = [pkexec, *command]
+    say("Installation des dépendances : " + " ".join(packages))
+    try:
+        result = subprocess.run(command, check=False)
+    except OSError as exc:
+        say(f"Échec de l'installation : {exc}")
         return False
-    ok = True
-    for package in packages:
-        if not _run([package]):
-            ok = False
-    return ok
+    if result.returncode != 0:
+        say("Installation incomplète (mot de passe refusé ou paquet indisponible).")
+        return False
+    return True
 
 
 def ensure_gui_dependencies(log: Log | None = None) -> tuple[bool, list[str]]:
@@ -150,10 +155,35 @@ def ensure_runtime_dependencies(log: Log | None = None) -> tuple[bool, list[str]
 
 
 def ensure_all_dependencies(log: Log | None = None) -> tuple[bool, list[str], list[str]]:
-    """Installe tout : interface puis outils. Renvoie (interface ok, manquants GUI, manquants outils)."""
-    _gui_ok, gui_missing = ensure_gui_dependencies(log)
-    _rt_ok, runtime_missing = ensure_runtime_dependencies(log)
-    return (not gui_missing), gui_missing, runtime_missing
+    """Installe tout d'un coup : interface et outils, en une seule commande dnf.
+
+    Une seule demande de mot de passe pour l'ensemble des paquets manquants.
+    Renvoie (interface ok, manquants GUI, manquants outils).
+    """
+    say = log or print
+    gui_missing = missing_gui_packages()
+    runtime_missing = missing_runtime_packages()
+    packages = list(gui_missing)
+    for package in runtime_missing:
+        if package not in packages:
+            packages.append(package)
+    if packages:
+        if gui_missing:
+            say("Paquets manquants : " + ", ".join(gui_missing))
+        if runtime_missing:
+            say("Outils manquants : " + ", ".join(runtime_missing))
+        install_packages(packages, say)
+    gui_left = missing_gui_packages()
+    runtime_left = missing_runtime_packages()
+    if runtime_left:
+        say(
+            "Outils encore manquants : "
+            + ", ".join(runtime_left)
+            + " (sudo dnf install "
+            + " ".join(runtime_left)
+            + ")"
+        )
+    return (not gui_left), gui_left, runtime_left
 
 
 def show_error(title: str, message: str) -> None:

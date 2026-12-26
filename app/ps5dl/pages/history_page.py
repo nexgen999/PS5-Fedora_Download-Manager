@@ -29,10 +29,21 @@ class HistoryPage(Adw.NavigationPage):
                 i18n.T("downloads.open_folder"),
                 lambda: open_folder(self.controller.downloads.directory),
             ),
-            ("user-trash-symbolic", i18n.T("dl.action.clear_history"), self._clear),
+            ("user-trash-symbolic", i18n.T("dl.action.clear_history"), self._confirm_clear),
         ]
 
-        page = WidePage()
+        page = WidePage(max_width=980)
+
+        # Bouton visible en haut de la page pour vider l'historique.
+        bar = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        self.clear_button = Gtk.Button(
+            label=i18n.T("dl.action.clear_history"),
+            icon_name="user-trash-symbolic",
+            css_classes=["destructive-action"],
+        )
+        self.clear_button.connect("clicked", lambda *_: self._confirm_clear())
+        bar.append(self.clear_button)
+        page.add(bar)
         self.group = Adw.PreferencesGroup(
             title=i18n.T("dl.history.title"), description=i18n.T("dl.history.sub")
         )
@@ -43,6 +54,14 @@ class HistoryPage(Adw.NavigationPage):
         self.set_child(page)
         self.reload()
 
+    def _confirm_clear(self) -> None:
+        self.window.confirm(
+            i18n.T("dl.history.clear.title"),
+            i18n.T("dl.history.clear.body"),
+            i18n.T("dl.action.clear_history"),
+            self._clear,
+        )
+
     def _clear(self) -> None:
         self.controller.downloads.clear_history()
         self.reload()
@@ -52,6 +71,7 @@ class HistoryPage(Adw.NavigationPage):
             self.group.remove(row)
         self._rows = []
         entries = self.controller.downloads.history_list()
+        self.clear_button.set_sensitive(bool(entries))
         if not entries:
             self.group.add(self._empty_row)
             self._rows.append(self._empty_row)

@@ -44,7 +44,7 @@ def web_url(controller) -> str:
 
 class InfoTab(WidePage):
     def __init__(self, window) -> None:
-        super().__init__()
+        super().__init__(max_width=980)
         self.window = window
         self.controller = window.controller
 
@@ -146,7 +146,7 @@ class InfoTab(WidePage):
 
 class UpdatesTab(WidePage):
     def __init__(self, window) -> None:
-        super().__init__()
+        super().__init__(max_width=980)
         self.window = window
         self.controller = window.controller
 
@@ -286,7 +286,7 @@ class AccountGroup(Adw.PreferencesGroup):
 
 class SettingsTab(WidePage):
     def __init__(self, window) -> None:
-        super().__init__()
+        super().__init__(max_width=980)
         self.window = window
         self.controller = window.controller
         self.form = SchemaForm(self.controller, on_error=window.toast)

@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.2**.
+Version de l'application : **0.0.3**.
 
 ## 1. Présentation
 
@@ -40,9 +40,10 @@ Ce que fait l'installateur :
 - il copie l'application dans `~/.local/share/ps5-download-manager` ;
 - il crée le lien `~/.local/bin/ps5-download-manager` ;
 - il ajoute l'entrée du menu (`~/.local/share/applications`) et les icônes ;
-- il installe les paquets manquants (Python 3, PyGObject, GTK 4, Libadwaita)
-  avec `dnf` après la demande de mot de passe administrateur graphique
-  (`pkexec`). Rien à chercher.
+- il installe les paquets manquants (Python 3, PyGObject, GTK 4, Libadwaita,
+  libtorrent, yt-dlp, ffmpeg, megatools) avec `dnf` après **une seule**
+  demande de mot de passe administrateur graphique (`pkexec`). Rien à
+  chercher.
 
 Seuls les fichiers de l'application sont copiés : le code, les langues, les
 icônes, la page web, la version et la licence. Jamais la documentation.
@@ -51,7 +52,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.2-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.3-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -84,7 +85,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.2`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.3`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -163,8 +164,9 @@ japonais, arabe, turc, arabe du Maroc.
   est stocké haché (PBKDF2-SHA256, 200 000 tours). Ensuite, la page demande la
   connexion ; « Retirer le mot de passe » remet l'accès libre.
 - La page web a un style tableau de bord (type Synology / macOS), utilisable
-  sur tablette : tableau de bord, réglages, actions, téléchargements, terminal,
-  mises à jour, compte, application (dont désinstallation).
+  sur tablette : tableau de bord (vue d'ensemble, actions rapides, transferts
+  en cours, historique récent), réglages, téléchargements, FTP, torrents,
+  terminal, mises à jour, compte, application (dont désinstallation).
 - Chaque changement fait sur la page web s'applique tout de suite dans la
   fenêtre, et l'inverse aussi.
 - La page fonctionne seulement tant que l'application est ouverte.
@@ -202,15 +204,27 @@ dossier de téléchargements.
 ### 8.2 Page Historique
 
 Liste les téléchargements terminés : nom, date, taille, dossier. Le bouton
-dossier ouvre le dossier du fichier ; la corbeille dans la barre du haut efface
-l'historique. L'historique est conservé dans
-`~/.local/state/ps5-download-manager/downloads.json` (100 entrées au maximum).
+dossier ouvre le dossier du fichier. Le bouton **Effacer l'historique** en
+haut de la page (ou la corbeille de la barre du haut) vide la liste après
+confirmation ; les fichiers restent sur le disque. L'historique est conservé
+dans `~/.local/state/ps5-download-manager/downloads.json` (100 entrées au
+maximum).
 
 ### 8.3 Actions (fenêtre web)
 
-Les mêmes actions sont disponibles dans la page web : ouvrir le dossier, tout
-mettre en pause, tout reprendre, retirer les terminés de la liste (fichiers
-conservés), effacer l'historique.
+La page web n'a pas d'onglet Actions : chaque action est à sa place.
+
+- **Tableau de bord** : indicateurs (téléchargements actifs, torrents,
+  vitesse totale, historique), actions rapides (Démarrer la file, Arrêter la
+  file, Tout arrêter, Ouvrir le dossier, Retirer les terminés de la liste,
+  Effacer l'historique), état des outils (yt-dlp, ffmpeg, libtorrent, FTP),
+  transferts en cours et historique récent.
+- **Téléchargements** et **Torrents** : leurs barres d'outils (ajouter,
+  démarrer, arrêter, ouvrir le dossier, réglages, retirer, supprimer).
+- **Mises à jour** : vérifier et installer la mise à jour.
+
+Les fenêtres Téléchargements, Torrents et FTP prennent toute la largeur
+disponible ; la vue FTP en deux volets partage la largeur en parts égales.
 
 ## 9. Réglages
 
@@ -296,7 +310,8 @@ FTPS, le mode passif et le dossier distant de départ. Les mots de passe sont
 enregistrés dans `~/.local/state/ps5-download-manager/ftp_sites.json`
 (permissions 600) et ne sont jamais renvoyés à la page web.
 
-Sous le gestionnaire, la vue en deux volets montre les dossiers **locaux** à
+Sous le gestionnaire, la vue en deux volets (qui prend toute la largeur de la
+fenêtre, en parts égales) montre les dossiers **locaux** à
 gauche et les dossiers **distants** à droite :
 
 - double-clique un dossier pour l'ouvrir, flèche ↑ pour remonter ;

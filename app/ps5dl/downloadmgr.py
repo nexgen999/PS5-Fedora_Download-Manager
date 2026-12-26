@@ -341,6 +341,7 @@ def register(controller) -> None:
             "torrents": controller.torrents.to_list() if controller.torrents is not None else [],
             "torrent_stats": torrent_stats,
             "ftp_sites": controller.ftp.sites() if controller.ftp is not None else [],
+            "history": downloads.history_list()[:20],
             "capabilities": {
                 "yt_dlp": video.available(),
                 "yt_dlp_version": video.version(),

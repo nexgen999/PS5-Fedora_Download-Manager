@@ -46,18 +46,20 @@ def open_folder(path: str | Path) -> None:
 
 
 class WidePage(Gtk.ScrolledWindow):
-    """Page de réglages défilante à colonne centrée, large et lisible.
+    """Page défilante à colonne large, qui suit la taille de la fenêtre.
 
-    La colonne garde une largeur confortable (980 px au maximum) et se réduit
-    sur une fenêtre étroite. Les groupes s'ajoutent avec add(), comme sur une
-    Adw.PreferencesPage.
+    Par défaut la colonne prend toute la largeur disponible (marges de 24 px),
+    pour que les listes et les tableaux soient bien lisibles sur un grand
+    écran. Une largeur maximale peut être donnée pour les pages de texte
+    (max_width=980), la colonne est alors centrée. Les groupes s'ajoutent
+    avec add(), comme sur une Adw.PreferencesPage.
     """
 
-    MAX_WIDTH = 980
     SIDE_MARGIN = 24
 
-    def __init__(self) -> None:
+    def __init__(self, max_width: int | None = None) -> None:
         super().__init__(hexpand=True, vexpand=True)
+        self.max_width = max_width
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         self.column.set_hexpand(True)
@@ -77,11 +79,14 @@ class WidePage(Gtk.ScrolledWindow):
         self.column.append(group)
 
     def _sync_width(self, _widget, _clock, *_data) -> bool:
-        """Centre la colonne : marges égales dès que la page dépasse 980 px."""
+        """Centre la colonne si une largeur maximale est fixée, sinon marge simple."""
         available = self.get_width()
         if available <= 0:
             return True
-        side = max(self.SIDE_MARGIN, int((available - self.MAX_WIDTH) / 2))
+        if self.max_width is None:
+            side = self.SIDE_MARGIN
+        else:
+            side = max(self.SIDE_MARGIN, int((available - self.max_width) / 2))
         if side != self._side:
             self._side = side
             self.column.set_margin_start(side)

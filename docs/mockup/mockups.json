@@ -56,11 +56,6 @@
       "title": "Terminal"
     },
     {
-      "source": "web-actions-en.png",
-      "output": "mockup-web-actions.png",
-      "title": "Actions"
-    },
-    {
       "source": "web-updates-en.png",
       "output": "mockup-web-updates.png",
       "title": "Mises à jour"

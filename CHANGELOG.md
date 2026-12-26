@@ -6,6 +6,38 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.3 — 26/12/2026
+
+### Fenêtre plus large
+
+- Les pages Téléchargements, Torrents et FTP prennent toute la largeur de la
+  fenêtre (marge de 24 px). Les pages de texte (Accueil, Historique) restent
+  centrées à 980 px.
+- FTP : les deux volets (local / distant) se partagent la largeur en parts
+  égales à l'ouverture.
+
+### Historique
+
+- Bouton **Effacer l'historique** en haut de la page Historique, avec
+  confirmation ; les fichiers restent sur le disque. La corbeille de la barre
+  du haut demande aussi confirmation.
+
+### Page web
+
+- Nouveau **tableau de bord** : bandeau d'état (version, mise à jour, compte),
+  indicateurs (téléchargements actifs, torrents, vitesse totale, historique),
+  actions rapides, état des outils (yt-dlp, ffmpeg, libtorrent, FTP),
+  transferts en cours et historique récent.
+- L'onglet **Actions** est retiré : les actions sont dans les actions rapides
+  du tableau de bord et dans les barres d'outils Téléchargements et Torrents.
+
+### Installation en une fois
+
+- Une seule demande de mot de passe pour tous les paquets manquants
+  (interface et outils ensemble).
+- Si l'installation groupée échoue, les essais paquet par paquet se font dans
+  la même session administrateur, sans redemander le mot de passe.
+
 ## 0.0.2 — 26/12/2026
 
 ### Installation automatique des outils

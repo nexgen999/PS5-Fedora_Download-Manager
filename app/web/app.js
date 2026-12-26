@@ -46,7 +46,6 @@ const state = {
 const SECTIONS = [
   ["dashboard", "web.nav.dashboard", "▦"],
   ["settings", "web.nav.settings", "⚙"],
-  ["actions", "web.nav.actions", "▶"],
   ["downloads", "downloads.title", "⬇"],
   ["ftp", "nav.ftp", "⇄"],
   ["torrent", "nav.torrent", "⚡"],
@@ -346,9 +345,6 @@ function renderPanel() {
     panel.innerHTML = `<h1>${esc(t("web.nav.settings"))}</h1><p class="sub">${esc(t("web.settings.sub"))}</p><div id="settings-body"><div class="card">${esc(t("common.loading"))}</div></div>`;
     if (state.schema) renderSettings();
     else loadSettings();
-  } else if (section === "actions") {
-    panel.innerHTML = `<h1>${esc(t("web.nav.actions"))}</h1><p class="sub">${esc(t("web.actions.sub"))}</p><div id="actions-body" class="card"></div>`;
-    renderActions();
   } else if (section === "downloads") {
     const kindOptions = KIND_CHOICES.map((item) => `<option value="${esc(item[0])}">${esc(t(item[1]))}</option>`).join("");
     panel.innerHTML = `<h1>${esc(t("downloads.title"))}</h1>` +
@@ -516,6 +512,73 @@ function renderPanel() {
 
 /* ------------------------------------------------------------ tableau de bord */
 
+function dashMetric(icon, tone, label, value, detail) {
+  return `<div class="card dash-metric">` +
+    `<span class="dash-metric-icon tone-${tone}">${icon}</span>` +
+    `<div class="dash-metric-text"><small>${esc(label)}</small><strong>${esc(value)}</strong>` +
+    (detail ? `<span>${esc(detail)}</span>` : "") + `</div></div>`;
+}
+
+function dashToolRow(label, ok, stateText) {
+  return `<div class="dash-tool"><span class="dash-dot ${ok ? "ok" : "missing"}"></span>` +
+    `<span class="dash-tool-name">${esc(label)}</span>` +
+    `<span class="dash-tool-state">${esc(stateText)}</span></div>`;
+}
+
+function dashItemRow(item) {
+  const status = item.status || "queued";
+  const progress = Math.max(0, Math.min(1, Number(item.progress != null ? item.progress : 0)));
+  const percent = Math.round(progress * 100);
+  const type = fileType(item);
+  const statusText = status === "queued" ? t("downloads.status.added") : t(STATUS_KEYS[status] || "downloads.status.added");
+  const details = [statusText];
+  if (status === "running") details.push(humanSpeed(item.speed));
+  if (status === "running" && item.eta) details.push(t("downloads.eta.left", { eta: humanEta(item.eta) }));
+  const total = Number(item.total || 0);
+  if (total) details.push(humanSize(total));
+  return `<div class="dash-item">` +
+    `<span class="dl-icon type-${type}">${TYPE_ICONS[type] || TYPE_ICONS.other}</span>` +
+    `<div class="dash-item-main">` +
+    `<div class="dash-item-head"><strong title="${esc(item.name)}">${esc(item.name)}</strong><span>${percent} %</span></div>` +
+    `<div class="progress ${esc(status)}"><span style="width:${percent}%"></span></div>` +
+    `<div class="dash-item-sub">${esc(details.join(" · "))}</div>` +
+    `</div></div>`;
+}
+
+function dashTorrentRow(item) {
+  const status = String(item.status || "paused");
+  const progress = Math.max(0, Math.min(1, Number(item.progress || 0)));
+  const percent = Math.round(progress * 100);
+  const details = [t("torrents.status." + status)];
+  if (item.down_speed) details.push("⬇ " + humanSpeed(item.down_speed));
+  if (item.up_speed) details.push("⬆ " + humanSpeed(item.up_speed));
+  return `<div class="dash-item">` +
+    `<span class="dl-icon type-torrent">${TYPE_ICONS.torrent}</span>` +
+    `<div class="dash-item-main">` +
+    `<div class="dash-item-head"><strong title="${esc(item.name)}">${esc(item.name)}</strong><span>${percent} %</span></div>` +
+    `<div class="progress ${esc(status)}"><span style="width:${percent}%"></span></div>` +
+    `<div class="dash-item-sub">${esc(details.join(" · "))}</div>` +
+    `</div></div>`;
+}
+
+function dashHistoryRow(entry) {
+  const name = String(entry.name || entry.url || "");
+  const stamp = Number(entry.time || 0);
+  let when = "";
+  if (stamp) {
+    try {
+      when = new Date(stamp * 1000).toLocaleString(state.lang || undefined, {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+      });
+    } catch (err) { when = ""; }
+  }
+  const size = entry.size ? humanSize(entry.size) : "";
+  const meta = [when, size].filter(Boolean).join(" · ");
+  return `<div class="dash-history-row"><span class="dash-history-icon">✓</span>` +
+    `<div class="dash-history-text"><strong title="${esc(name)}">${esc(name)}</strong>` +
+    (meta ? `<small>${esc(meta)}</small>` : "") + `</div></div>`;
+}
+
 function dashboardHtml() {
   const data = state.data;
   if (!data) return `<div class="card">${esc(t("common.loading"))}</div>`;
@@ -523,38 +586,132 @@ function dashboardHtml() {
   const update = data.update || {};
   const task = data.task || {};
   const web = data.web || {};
+  const stats = data.download_stats || {};
+  const tstats = data.torrent_stats || {};
+  const items = data.downloads || [];
+  const torrents = data.torrents || [];
+  const history = data.history || [];
+  const caps = data.capabilities || {};
+  const ftpSites = data.ftp_sites || [];
   const languageName = state.languages.find((item) => item[0] === data.language);
-  const updateText = (update.status && update.status !== "idle" && update.message)
-    ? update.message
-    : t("updates.status.idle");
-  const cards = [
-    [t("web.nav.app"), app.name || "", "v" + (app.version || "") + " · " + t("info.mode." + (app.install_mode || "dev")), ""],
-    [t("web.dashboard.task"), task.running ? t("web.dashboard.task.running") : t("web.dashboard.task.idle"), "", ""],
-    [t("settings.api_enabled"), web.running ? (window.location.origin + "/") : t("info.web.off"), "", ""],
-    [t("home.tab.updates"), updateText, "", ""],
-    [t("info.language"), languageName ? languageName[1] : (data.language || ""), data.account && data.account.protected ? t("account.protected", { user: data.account.user }) : t("account.open"), ""],
+  const language = languageName ? languageName[1] : (data.language || "");
+  const mode = t("info.mode." + (app.install_mode || "dev"));
+  const updateInfo = update.info || {};
+  const updateAvailable = Boolean(update.available);
+  const updateStatus = String(update.status || "idle");
+  const updateText = updateAvailable
+    ? t("updates.version_available", { version: updateInfo.version || "" })
+    : ((updateStatus !== "idle" && update.message) ? update.message : t("updates.status.idle"));
+  const totalSpeed = Number(stats.speed || 0) + Number(tstats.down_speed || 0);
+  const limit = Number(stats.speed_limit || 0);
+  const activeDownloads = Number(stats.active || 0) + Number(stats.queued || 0);
+
+  let html = `<section class="dash-hero">` +
+    `<div class="dash-hero-main">` +
+    `<span class="dash-eyebrow">${esc(app.name || state.appName)}</span>` +
+    `<h1>${esc(t("web.nav.dashboard"))}</h1>` +
+    `<p class="sub">${esc(t("web.dashboard.sub"))}</p>` +
+    `<div class="dash-pills">` +
+    `<span class="dash-pill accent">v${esc(app.version || "")} · ${esc(mode)}</span>` +
+    `<span class="dash-pill${updateAvailable ? " warn" : ""}">${updateAvailable ? "⬆ " : ""}${esc(updateText)}</span>` +
+    `<span class="dash-pill${data.account && data.account.protected ? " ok" : ""}">${data.account && data.account.protected ? esc(t("account.protected", { user: data.account.user })) : esc(t("account.open"))}</span>` +
+    (task.running ? `<span class="dash-pill warn">${esc(t("web.dashboard.task.running"))}</span>` : "") +
+    `</div>` +
+    `<div class="dash-hero-actions">` +
+    (updateAvailable
+      ? `<button type="button" class="btn primary" data-dash="install_update">⬆ ${esc(t("updates.install"))}</button>`
+      : `<button type="button" class="btn primary" data-dash="check_update"${updateStatus === "checking" ? " disabled" : ""}>⟳ ${esc(t(updateStatus === "checking" ? "updates.checking" : "updates.check"))}</button>`) +
+    `<button type="button" class="btn" data-goto="downloads">⬇ ${esc(t("downloads.title"))}</button>` +
+    `<button type="button" class="btn" data-goto="torrent">${TYPE_ICONS.torrent} ${esc(t("nav.torrent"))}</button>` +
+    `<button type="button" class="btn" data-goto="settings">⚙ ${esc(t("web.nav.settings"))}</button>` +
+    `</div></div>` +
+    `<div class="dash-hero-side">` +
+    `<div class="dash-side-item"><small>${esc(t("settings.api_enabled"))}</small><strong>${web.running ? esc(window.location.origin + "/") : esc(t("info.web.off"))}</strong></div>` +
+    `<div class="dash-side-item"><small>${esc(t("web.dashboard.folder"))}</small><strong title="${esc(stats.folder || "")}">${esc(stats.folder || "—")}</strong></div>` +
+    `<div class="dash-side-item"><small>${esc(t("info.language"))}</small><strong>${esc(language)}</strong></div>` +
+    `</div></section>`;
+
+  html += `<section class="dash-metrics">` +
+    dashMetric("⬇", "blue", t("web.dashboard.active"), String(activeDownloads),
+      t("web.dashboard.active_detail", { running: stats.active || 0, queued: stats.queued || 0, done: stats.done || 0 })) +
+    dashMetric(TYPE_ICONS.torrent, "violet", t("web.dashboard.torrents"), String(tstats.total || torrents.length || 0),
+      t("web.dashboard.torrents_detail", { active: tstats.active || 0, done: tstats.done || 0 })) +
+    dashMetric("⤓", "green", t("web.dashboard.speed"), humanSpeed(totalSpeed),
+      limit ? t("web.dashboard.limit", { speed: limit + " Ko/s" }) : t("web.dashboard.unlimited")) +
+    dashMetric("🕘", "amber", t("web.dashboard.history"), String(stats.history || 0), t("web.dashboard.history_detail")) +
+    `</section>`;
+
+  // Actions rapides + outils : les actions de l'application, au bon endroit.
+  const quick = [
+    ["dl.resume_all", "▶", t("downloads.toolbar.start_queue"), ""],
+    ["dl.pause_all", "⏸", t("downloads.toolbar.stop_queue"), ""],
+    ["dl.cancel_all", "⏹", t("downloads.toolbar.stop_all"), ""],
+    ["dl.open_folder", "📂", t("dl.action.open_folder"), ""],
+    ["dl.clear_finished", "🧹", t("dl.action.clear_finished"), ""],
+    ["dl.clear_history", "✕", t("dl.action.clear_history"), "danger"],
   ];
-  let html = `<h1>${esc(t("web.nav.dashboard"))}</h1><div class="cards">`;
-  for (const card of cards) {
-    html += `<div class="card card-tile"><span class="label">${esc(card[0])}</span><span class="value">${esc(card[1])}</span>` +
-      (card[2] ? `<span class="detail">${esc(card[2])}</span>` : "") +
-      (card[3] ? `<span class="detail">${esc(card[3])}</span>` : "") + `</div>`;
-  }
-  html += `</div>`;
-  const appState = data.app_state || {};
-  const keys = Object.keys(appState);
-  if (keys.length) {
-    html += `<div class="card"><h2>${esc(t("web.dashboard.state"))}</h2><div class="state-list">` +
-      keys.map((key) => {
-        const label = key.replace(/_/g, " ").replace(/^./, (ch) => ch.toUpperCase());
-        const raw = appState[key];
-        if (raw !== null && typeof raw === "object") return "";
-        const value = typeof raw === "boolean" ? t(raw ? "common.yes" : "common.no") : raw;
-        return `<div class="state-item"><small>${esc(label)}</small><span>${esc(value)}</span></div>`;
-      }).join("") +
-      `</div></div>`;
-  }
+  html += `<div class="dash-grid">` +
+    `<section class="card dash-quick"><h2>${esc(t("web.dashboard.quick"))}</h2><div class="dash-quick-grid">` +
+    quick.map((entry) =>
+      `<button type="button" class="dash-quick-btn${entry[3] ? " danger" : ""}" data-dash="${esc(entry[0])}" data-label="${esc(entry[2])}">` +
+      `<span class="dash-quick-icon">${entry[1]}</span><span>${esc(entry[2])}</span></button>`
+    ).join("") +
+    `</div></section>` +
+    `<section class="card dash-tools"><h2>${esc(t("web.dashboard.tools"))}</h2>` +
+    dashToolRow("yt-dlp", Boolean(caps.yt_dlp), caps.yt_dlp ? (caps.yt_dlp_version ? caps.yt_dlp_version : t("web.dashboard.installed")) : t("web.dashboard.missing")) +
+    dashToolRow("ffmpeg", Boolean(caps.ffmpeg), caps.ffmpeg ? t("web.dashboard.installed") : t("web.dashboard.missing")) +
+    dashToolRow("libtorrent", Boolean(caps.libtorrent), caps.libtorrent ? t("web.dashboard.installed") : t("web.dashboard.missing")) +
+    `<div class="dash-tool"><span class="dash-tool-icon">⇄</span><span class="dash-tool-name">${esc(t("nav.ftp"))}</span>` +
+    `<span class="dash-tool-state">${esc(t("web.dashboard.ftp_sites", { count: ftpSites.length }))}</span></div>` +
+    `</section></div>`;
+
+  // Transferts en cours et historique récent.
+  const currentDownloads = items.filter((item) => item.status !== "done").slice(0, 5);
+  const activeTorrents = torrents.filter((item) => item.status === "downloading" || item.status === "checking").slice(0, 3);
+  const noActivity = !currentDownloads.length && !activeTorrents.length;
+  html += `<div class="dash-grid wide">` +
+    `<section class="card dash-activity"><div class="dash-card-head"><h2>${esc(t("web.dashboard.activity"))}</h2>` +
+    `<button type="button" class="dash-link" data-goto="downloads">${esc(t("web.dashboard.see_all"))} →</button></div>` +
+    (noActivity
+      ? `<p class="sub dash-empty">${esc(t("web.dashboard.activity_empty"))}</p>`
+      : `<div class="dash-items">` + currentDownloads.map(dashItemRow).join("") + activeTorrents.map(dashTorrentRow).join("") + `</div>`) +
+    `</section>` +
+    `<section class="card dash-history"><div class="dash-card-head"><h2>${esc(t("web.dashboard.history"))}</h2>` +
+    (history.length ? `<button type="button" class="btn small danger" data-dash="dl.clear_history" data-label="${esc(t("dl.action.clear_history"))}">${esc(t("dl.action.clear_history"))}</button>` : "") +
+    `</div>` +
+    (history.length
+      ? `<div class="dash-history-list">` + history.slice(0, 6).map(dashHistoryRow).join("") + `</div>`
+      : `<p class="sub dash-empty">${esc(t("web.dashboard.history_empty"))}</p>`) +
+    `</section></div>`;
   return html;
+}
+
+async function onPanelClick(event) {
+  const goto = event.target.closest("[data-goto]");
+  if (goto) {
+    openSection(goto.dataset.goto);
+    return;
+  }
+  const button = event.target.closest("[data-dash]");
+  if (!button) return;
+  const name = button.dataset.dash;
+  try {
+    if (name === "check_update") {
+      await api("/api/update/check", { method: "POST", body: {} });
+      await refreshState(false);
+    } else if (name === "install_update") {
+      await api("/api/update/install", { method: "POST", body: {} });
+      toast(t("updates.installing"));
+    } else if (name === "dl.cancel_all") {
+      await api("/api/downloads/cancel_all", { method: "POST", body: {} });
+      toast(t("common.done"));
+      await refreshState(false);
+    } else {
+      await runAction(name, button.dataset.label || button.textContent.trim(), name === "dl.clear_history");
+    }
+  } catch (err) {
+    toast(err.message);
+  }
 }
 
 /* -------------------------------------------------------------- réglages */
@@ -612,22 +769,6 @@ function renderSettings() {
 }
 
 /* ---------------------------------------------------------------- actions */
-
-function renderActions() {
-  const body = document.getElementById("actions-body");
-  if (!body) return;
-  const actions = (state.data && state.data.actions) || [];
-  if (!actions.length) {
-    body.innerHTML = `<p class="sub">${esc(t("web.actions.empty"))}</p>`;
-    return;
-  }
-  body.innerHTML = `<div class="inline">` + actions.map((action) => (
-    `<button type="button" class="btn ${action.danger ? "danger" : "primary"}" data-action="${esc(action.name)}">${esc(action.label || action.name)}</button>`
-  )).join("") + `</div>`;
-  body.querySelectorAll("button[data-action]").forEach((button) => {
-    button.addEventListener("click", () => runAction(button.dataset.action, button.textContent, button.classList.contains("danger")));
-  });
-}
 
 async function runAction(name, label, danger) {
   if (danger && !window.confirm(t("web.confirm", { action: label }))) return;
@@ -1471,8 +1612,6 @@ function updateLive() {
   if (section === "dashboard") {
     const panel = document.getElementById("panel");
     if (panel) panel.innerHTML = dashboardHtml();
-  } else if (section === "actions") {
-    renderActions();
   } else if (section === "downloads") {
     renderDownloads();
   } else if (section === "torrent") {
@@ -1499,5 +1638,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("login-form").addEventListener("submit", submitLogin);
   document.getElementById("logout-btn").addEventListener("click", logout);
   document.getElementById("lang-select").addEventListener("change", onLanguageChange);
+  const panelEl = document.getElementById("panel");
+  if (panelEl) panelEl.addEventListener("click", onPanelClick);
   startApp().catch(() => showLogin());
 });

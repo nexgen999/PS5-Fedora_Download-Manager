@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.2-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.3-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -68,21 +68,21 @@ App-specific features:
 | --- | --- |
 | ![Settings](docs/screenshots/mockup-web-settings-en.png) | ![Torrents](docs/screenshots/mockup-web-torrents-en.png) |
 
-| Terminal | Actions |
+| Terminal | Updates |
 | --- | --- |
-| ![Terminal](docs/screenshots/mockup-web-terminal.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
+| ![Terminal](docs/screenshots/mockup-web-terminal.png) | ![Updates](docs/screenshots/mockup-web-updates.png) |
 
-| Updates | Log in |
+| Log in | Account |
 | --- | --- |
-| ![Updates](docs/screenshots/mockup-web-updates.png) | ![Log in](docs/screenshots/mockup-web-connexion.png) |
+| ![Log in](docs/screenshots/mockup-web-connexion.png) | ![Account](docs/screenshots/mockup-web-compte.png) |
 
-| Account | Tablet (820 px) |
+| Tablet (820 px) | Dark mode |
 | --- | --- |
-| ![Account](docs/screenshots/mockup-web-compte.png) | ![Tablet](docs/screenshots/mockup-web-tablette.png) |
+| ![Tablet](docs/screenshots/mockup-web-tablette.png) | ![Dark mode](docs/screenshots/mockup-web-sombre.png) |
 
-| Dark mode | Arabic (right to left) |
-| --- | --- |
-| ![Dark mode](docs/screenshots/mockup-web-sombre.png) | ![Arabic](docs/screenshots/mockup-web-rtl.png) |
+| Arabic (right to left) |
+| --- |
+| ![Arabic](docs/screenshots/mockup-web-rtl.png) |
 
 ### GTK window
 
@@ -132,8 +132,8 @@ Your settings (`~/.config/ps5-download-manager`), history and downloads
   Arabic, Turkish, Moroccan Arabic. Bilingual popup on first launch only.
 - **Automatic update** from GitHub Releases (fallback to `version.txt`).
 - **Web control** on the local network, default port **8787** (Synology /
-  macOS style, usable on a tablet): settings, actions, downloads, terminal,
-  updates, optional account.
+  macOS style, usable on a tablet): dashboard with quick actions, settings,
+  downloads, FTP, torrents, terminal, updates, optional account.
 - **Uninstall** inside the app, with confirmation.
 
 ## Requirements

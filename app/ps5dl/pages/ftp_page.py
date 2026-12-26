@@ -178,12 +178,25 @@ class FTPPage(Adw.NavigationPage):
         self.paned.set_size_request(-1, 430)
         self.paned.set_start_child(self._build_local_pane())
         self.paned.set_end_child(self._build_remote_pane())
+        # Parts égales à la première ouverture, selon la largeur de la fenêtre.
+        self._paned_sized = False
+        self.paned.connect("map", self._init_paned_position)
         page.add(self.paned)
         self.set_child(page)
 
         self.refresh()
 
     # ------------------------------------------------------------------ volets
+    def _init_paned_position(self, *_args) -> None:
+        """Coupe la vue en deux volets de largeur égale (une seule fois)."""
+        if self._paned_sized:
+            return
+        width = self.paned.get_width()
+        if width <= 0:
+            return
+        self._paned_sized = True
+        self.paned.set_position(max(320, width // 2))
+
     def _pane_header(self, title: str, buttons: list[tuple[str, str, object]]) -> Gtk.Box:
         box = Gtk.Box(spacing=6, margin_top=4, margin_bottom=4)
         label = Gtk.Label(label=title, xalign=0, hexpand=True, css_classes=["heading"])
@@ -245,6 +258,7 @@ class FTPPage(Adw.NavigationPage):
 
         listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, css_classes=["boxed-list"])
         listbox.set_valign(Gtk.Align.START)
+        listbox.set_hexpand(True)
         listbox.connect("row-selected", self._on_row_selected, side)
         listbox.connect("row-activated", self._on_row_activated, side)
         scroller = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
