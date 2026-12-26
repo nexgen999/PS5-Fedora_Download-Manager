@@ -6,6 +6,17 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.5 — 26/12/2026
+
+### Correction : paquet libtorrent sur Fedora
+
+- Le paquet Fedora des liaisons Python de libtorrent est
+  **`rb_libtorrent-python3`** (et non `python3-libtorrent`, qui n'existe pas).
+  L'installation automatique, le bouton **Installer les outils manquants** et
+  le message d'aide utilisent maintenant le bon nom.
+- Si le paquet Fedora échoue, un dernier essai installe `libtorrent` depuis
+  PyPI dans le dossier de l'utilisateur (`pip --user`), sans mot de passe.
+
 ## 0.0.4 — 26/12/2026
 
 ### Page web : libtorrent et outils

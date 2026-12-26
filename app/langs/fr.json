@@ -368,7 +368,7 @@
   "torrents.browse.hint": "Saisis le chemin du fichier .torrent (le sélecteur demande un GTK récent).",
   "torrents.add.button": "Ajouter",
   "torrents.unavailable.title": "Support des torrents indisponible",
-  "torrents.unavailable.sub": "Installe libtorrent : sudo dnf install python3-libtorrent",
+  "torrents.unavailable.sub": "Installe libtorrent : sudo dnf install rb_libtorrent-python3",
   "torrents.list": "Liste des torrents",
   "torrents.col.name": "Nom",
   "torrents.col.progress": "Progression",

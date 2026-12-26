@@ -6,6 +6,17 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.5 — 2026-12-26
+
+### Fix: libtorrent package on Fedora
+
+- The Fedora package with the Python bindings for libtorrent is
+  **`rb_libtorrent-python3`** (not `python3-libtorrent`, which does not exist).
+  The automatic install, the **Install missing tools** button and the help
+  message now use the right name.
+- If the Fedora package fails, a last try installs `libtorrent` from PyPI in
+  the user folder (`pip --user`), without a password.
+
 ## 0.0.4 — 2026-12-26
 
 ### Web page: libtorrent and tools

@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from importlib import import_module
 from typing import Callable
 
@@ -25,8 +26,10 @@ GUI_PACKAGES = ["python3-gobject", "gtk4", "libadwaita"]
 
 # Paquets Fedora facultatifs mais installés automatiquement :
 # (nom du paquet, module Python ou commande à trouver).
+# Sur Fedora, les liaisons Python de libtorrent-rasterbar sont dans
+# rb_libtorrent-python3 (le paquet « libtorrent » est un autre logiciel).
 _RUNTIME_CHECKS = (
-    ("python3-libtorrent", ("module", "libtorrent")),
+    ("rb_libtorrent-python3", ("module", "libtorrent")),
     ("yt-dlp", ("any", ("module", "yt_dlp"), ("bin", "yt-dlp"))),
     ("ffmpeg", ("bin", "ffmpeg")),
     ("megatools", ("bin", "megadl")),
@@ -134,6 +137,31 @@ def ensure_gui_dependencies(log: Log | None = None) -> tuple[bool, list[str]]:
     return (not remaining), remaining
 
 
+def _pip_libtorrent(log: Log) -> bool:
+    """Dernier recours pour libtorrent : roue PyPI dans le dossier de l'utilisateur.
+
+    Sans mot de passe admin. Utile si le paquet Fedora n'existe pas pour la
+    version de Python de la distribution (ou si le nom du paquet change).
+    """
+    python = sys.executable or shutil.which("python3")
+    if not python:
+        return False
+    for extra in (["--break-system-packages"], []):
+        command = [python, "-m", "pip", "install", "--user", "--quiet", *extra, "libtorrent"]
+        log("Essai de libtorrent depuis PyPI (pip --user)…")
+        try:
+            result = subprocess.run(command, check=False, capture_output=True, text=True)
+        except OSError as exc:
+            log(f"pip indisponible : {exc}")
+            return False
+        if result.returncode == 0:
+            return True
+        error = (result.stderr or "").lower()
+        if "no such option" not in error and "unknown option" not in error:
+            break
+    return False
+
+
 def ensure_runtime_dependencies(log: Log | None = None) -> tuple[bool, list[str]]:
     """Installe les outils des téléchargements (libtorrent, yt-dlp, ffmpeg…)."""
     say = log or print
@@ -143,6 +171,8 @@ def ensure_runtime_dependencies(log: Log | None = None) -> tuple[bool, list[str]
     say("Outils manquants : " + ", ".join(missing))
     install_packages(missing, say)
     remaining = missing_runtime_packages()
+    if "rb_libtorrent-python3" in remaining and _pip_libtorrent(say):
+        remaining = missing_runtime_packages()
     if remaining:
         say(
             "Outils encore manquants : "
@@ -175,6 +205,8 @@ def ensure_all_dependencies(log: Log | None = None) -> tuple[bool, list[str], li
         install_packages(packages, say)
     gui_left = missing_gui_packages()
     runtime_left = missing_runtime_packages()
+    if "rb_libtorrent-python3" in runtime_left and _pip_libtorrent(say):
+        runtime_left = missing_runtime_packages()
     if runtime_left:
         say(
             "Outils encore manquants : "

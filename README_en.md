@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.4-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.5-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -101,7 +101,7 @@ Then start the app: `ps5-download-manager` (or from the menu:
 
 - Installation goes to `~/.local`, **without the admin password**.
 - Missing packages are installed automatically (`pkexec` + `dnf`): GTK 4,
-  Libadwaita, PyGObject, `python3-libtorrent`, `yt-dlp`, `ffmpeg`,
+  Libadwaita, PyGObject, `rb_libtorrent-python3`, `yt-dlp`, `ffmpeg`,
   `megatools`. Nothing to look for.
 - Other packages: `ps5-download-manager-<version>.rpm` and
   `ps5-download-manager-<version>-x86_64.AppImage` on GitHub releases.
@@ -142,8 +142,8 @@ Your settings (`~/.config/ps5-download-manager`), history and downloads
 - Python 3.10+, PyGObject, GTK 4, Libadwaita (installed automatically).
 - `xdg-utils` to open folders and links.
 - Installed automatically: `yt-dlp` and `ffmpeg` (video and audio),
-  `python3-libtorrent` (torrents), `megatools` (mega.nz):
-  `sudo dnf install yt-dlp ffmpeg python3-libtorrent megatools` if needed.
+  `rb_libtorrent-python3` (torrents), `megatools` (mega.nz):
+  `sudo dnf install yt-dlp ffmpeg rb_libtorrent-python3 megatools` if needed.
 
 ## Web control port table
 

@@ -17,7 +17,7 @@ Requires:       desktop-file-utils
 # Facultatifs selon l'usage (l'application fonctionne sans eux).
 Recommends:     yt-dlp
 Recommends:     ffmpeg
-Recommends:     python3-libtorrent
+Recommends:     rb_libtorrent-python3
 Recommends:     megatools
 
 %description

@@ -1,6 +1,6 @@
 """Gestion des torrents (magnet et fichiers .torrent) avec libtorrent.
 
-libtorrent (paquet Fedora ``python3-libtorrent``) est facultatif : sans lui,
+libtorrent (paquet Fedora ``rb_libtorrent-python3``) est facultatif : sans lui,
 l'onglet Torrents explique comment l'installer. Les torrents ajoutés sont
 mémorisés et remis en route au lancement suivant (``on_change`` prévient
 l'interface à chaque changement d'état).
@@ -50,7 +50,7 @@ def import_error() -> str:
 
 
 def install_hint() -> str:
-    return "Installe libtorrent pour les torrents : sudo dnf install python3-libtorrent"
+    return "Installe libtorrent pour les torrents : sudo dnf install rb_libtorrent-python3"
 
 
 STATUS_KEYS = {
