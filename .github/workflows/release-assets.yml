@@ -1,0 +1,33 @@
+name: Release assets
+
+# Construit l'archive de l'application et l'attache à la release du tag
+# v<version> (app/version.txt). Lancé à chaque poussée sur main ou sur un tag.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build archive
+        run: bash packaging/build-archive.sh dist
+      - name: Upload assets to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(tr -d '[:space:]' < app/version.txt)"
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "dist/ps5-download-manager-$VERSION.tar.gz" \
+              "dist/ps5-download-manager-latest.tar.gz" --clobber
+          else
+            echo "Pas de release pour $TAG : envoi ignoré."
+          fi
