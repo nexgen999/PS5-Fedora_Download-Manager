@@ -1632,13 +1632,9 @@ class GitPage(Adw.NavigationPage):
 
         listbox.set_hexpand(True)
         listbox.set_valign(Gtk.Align.START)
-        scroller = Gtk.ScrolledWindow(hexpand=True)
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_child(listbox)
-        wrapper = Gtk.Box(hexpand=True)
-        wrapper.set_hexpand(True)
-        wrapper.append(scroller)
-        return wrapper
+        # Pas de volet défilant interne : la page WidePage défile déjà, et un
+        # ScrolledWindow imbriqué écrasait la hauteur des lignes du tableau.
+        return listbox
 
     # ----------------------------------------------------------- menus actions
     def _repo_menu_items(self, repo: dict, anchor: Gtk.Widget) -> list:

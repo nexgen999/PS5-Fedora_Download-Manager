@@ -6,6 +6,14 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.10 — 2026-12-26
+
+### Git table view: row height
+
+- The table view no longer uses an inner scroll area: the page already
+  scrolls. Rows get their normal height again and the table fills the full
+  window width.
+
 ## 0.0.9 — 2026-12-26
 
 ### Git fixes and reading comfort

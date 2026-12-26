@@ -6,6 +6,14 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.10 — 26/12/2026
+
+### Vue tableau Git : hauteur des lignes
+
+- La vue tableau n'utilise plus de volet défilant interne : la page défile
+  déjà. Les lignes reprennent leur hauteur normale et le tableau occupe
+  toute la largeur de la fenêtre.
+
 ## 0.0.9 — 26/12/2026
 
 ### Corrections Git et confort de lecture
