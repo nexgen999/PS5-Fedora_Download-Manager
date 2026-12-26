@@ -25,16 +25,28 @@ class TorrentError(RuntimeError):
     """Erreur torrent, message lisible par l'utilisateur."""
 
 
+_import_error = ""
+
+
 def _libtorrent():
+    global _import_error
     try:
         import libtorrent as lt  # type: ignore
+
+        _import_error = ""
         return lt
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        _import_error = str(exc)
         return None
 
 
 def available() -> bool:
     return _libtorrent() is not None
+
+
+def import_error() -> str:
+    """Erreur du dernier essai d'import de libtorrent (vide si le module charge)."""
+    return _import_error
 
 
 def install_hint() -> str:
@@ -84,6 +96,8 @@ class TorrentManager:
         self.max_peers = max(10, int(max_peers))
         self._lock = threading.RLock()
         self._lt = _libtorrent()
+        self._restore_on_start = bool(restore)
+        self._restored = False
         self._session = None
         self._handles: dict[str, Any] = {}
         self._handles_lock = threading.RLock()
@@ -100,6 +114,7 @@ class TorrentManager:
             self._start_session()
             if restore:
                 self._restore()
+                self._restored = True
             self._thread = threading.Thread(target=self._loop, daemon=True)
             self._thread.start()
         self._changed()
@@ -137,6 +152,30 @@ class TorrentManager:
             except Exception as exc:  # noqa: BLE001
                 self._session = None
                 self._say(f"libtorrent indisponible : {exc}", "err")
+
+    def reload_engine(self) -> bool:
+        """Charge libtorrent s'il vient d'être installé, puis démarre le moteur.
+
+        Sans effet si le moteur tourne déjà. Renvoie True si le moteur est prêt.
+        """
+        if self._lt is not None and self._session is not None:
+            return True
+        with self._lock:
+            lt = _libtorrent()
+            if lt is None:
+                return False
+            self._lt = lt
+            self._start_session()
+            if self._session is None:
+                return False
+            if self._restore_on_start and not self._restored:
+                self._restore()
+                self._restored = True
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._loop, daemon=True)
+                self._thread.start()
+        self._changed()
+        return True
 
     def configure(self, directory: Path | str | None = None, seed: bool | None = None, port: int | None = None, max_peers: int | None = None) -> None:
         if directory is not None:

@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.3**.
+Version de l'application : **0.0.4**.
 
 ## 1. Présentation
 
@@ -52,7 +52,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.3-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.4-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -85,7 +85,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.3`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.4`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -222,6 +222,14 @@ La page web n'a pas d'onglet Actions : chaque action est à sa place.
 - **Téléchargements** et **Torrents** : leurs barres d'outils (ajouter,
   démarrer, arrêter, ouvrir le dossier, réglages, retirer, supprimer).
 - **Mises à jour** : vérifier et installer la mise à jour.
+- **Outils** : quand yt-dlp, ffmpeg ou libtorrent manque, le tableau de bord
+  affiche **Installer les outils manquants**. Un clic lance l'installation
+  (une seule demande de mot de passe) et le moteur de torrents démarre sans
+  redémarrage.
+- **Thème de la page web** : le bouton 🎨 de la barre du haut change la
+  couleur (bleu, violet, vert, orange, rouge, rose) et l'apparence (système,
+  clair, sombre) de la page web seulement. Le choix est gardé dans le
+  navigateur, pas dans les réglages de l'application.
 
 Les fenêtres Téléchargements, Torrents et FTP prennent toute la largeur
 disponible ; la vue FTP en deux volets partage la largeur en parts égales.

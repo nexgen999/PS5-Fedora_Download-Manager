@@ -6,6 +6,24 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.4 — 26/12/2026
+
+### Page web : libtorrent et outils
+
+- Le tableau de bord affiche **Installer les outils manquants** quand yt-dlp,
+  ffmpeg ou libtorrent manque. Un clic les installe (une seule demande de mot
+  de passe), sans relancer l'application.
+- Le moteur de torrents charge libtorrent dès qu'il est installé, sans
+  redémarrage.
+- Si libtorrent ne se charge pas, la raison s'affiche au survol de la ligne.
+
+### Page web : thème
+
+- Bouton 🎨 dans la barre du haut : couleur (bleu, violet, vert, orange,
+  rouge, rose) et apparence (système, clair, sombre) de la page web
+  uniquement. Le choix est gardé dans le navigateur, sans toucher au thème de
+  l'application.
+
 ## 0.0.3 — 26/12/2026
 
 ### Fenêtre plus large

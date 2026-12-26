@@ -3,7 +3,7 @@
 This guide completes the presentation in the [README](../../README_en.md).
 It is in English; the French version is in [docs/fr/guide.md](../fr/guide.md).
 
-Application version: **0.0.3**.
+Application version: **0.0.4**.
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ license. Never the documentation.
 
 - **RPM**: `ps5-download-manager-<version>.rpm` (or `-latest.rpm`) on GitHub
   releases. Install:
-  `sudo dnf install ./ps5-download-manager-0.0.3-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.4-1.fc41.noarch.rpm`.
 - **Light AppImage**: `ps5-download-manager-<version>-x86_64.AppImage`. Make it
   executable and run it. It contains the app and uses Python 3 and GTK 4 from
   the system; if a package is missing, the app installs it. If FUSE is not
@@ -82,7 +82,7 @@ license. Never the documentation.
 ### 4.1 Header
 
 - **Centre**: the app icon and title.
-- **Right**: the version (`v0.0.3`), the update button (arrow icon), the
+- **Right**: the version (`v0.0.4`), the update button (arrow icon), the
   terminal icon.
 
 ### 4.2 Sidebar
@@ -213,6 +213,13 @@ The web page has no Actions tab: each action is in its right place.
 - **Downloads** and **Torrents**: their toolbars (add, start, stop, open
   folder, settings, remove, delete).
 - **Updates**: check and install the update.
+- **Tools**: when yt-dlp, ffmpeg or libtorrent is missing, the dashboard shows
+  **Install missing tools**. One click starts the install (one single password
+  prompt) and the torrent engine starts without a restart.
+- **Web page theme**: the 🎨 button in the top bar changes the colour (blue,
+  purple, green, orange, red, pink) and the appearance (system, light, dark)
+  of the web page only. The choice is kept in the browser, not in the app
+  settings.
 
 The Downloads, Torrents and FTP pages use the full available width; the FTP
 two-pane view splits the width in equal parts.

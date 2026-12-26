@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.3-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.4-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">

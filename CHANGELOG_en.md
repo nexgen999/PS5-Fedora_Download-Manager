@@ -6,6 +6,23 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.4 — 2026-12-26
+
+### Web page: libtorrent and tools
+
+- The dashboard shows **Install missing tools** when yt-dlp, ffmpeg or
+  libtorrent is missing. One click installs them (one single password prompt),
+  without restarting the app.
+- The torrent engine loads libtorrent as soon as it is installed, without a
+  restart.
+- If libtorrent fails to load, the reason shows on hover over the line.
+
+### Web page: theme
+
+- 🎨 button in the top bar: colour (blue, purple, green, orange, red, pink)
+  and appearance (system, light, dark) for the web page only. The choice is
+  kept in the browser, without touching the app theme.
+
 ## 0.0.3 — 2026-12-26
 
 ### Wider window

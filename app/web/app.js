@@ -244,6 +244,7 @@ function renderChrome() {
     logoutButton.classList.add("hidden");
   }
   renderNav();
+  applyWebTheme();
 }
 
 function renderNav() {
@@ -519,8 +520,8 @@ function dashMetric(icon, tone, label, value, detail) {
     (detail ? `<span>${esc(detail)}</span>` : "") + `</div></div>`;
 }
 
-function dashToolRow(label, ok, stateText) {
-  return `<div class="dash-tool"><span class="dash-dot ${ok ? "ok" : "missing"}"></span>` +
+function dashToolRow(label, ok, stateText, tip) {
+  return `<div class="dash-tool"${tip ? ` title="${esc(tip)}"` : ""}><span class="dash-dot ${ok ? "ok" : "missing"}"></span>` +
     `<span class="dash-tool-name">${esc(label)}</span>` +
     `<span class="dash-tool-state">${esc(stateText)}</span></div>`;
 }
@@ -660,9 +661,12 @@ function dashboardHtml() {
     `<section class="card dash-tools"><h2>${esc(t("web.dashboard.tools"))}</h2>` +
     dashToolRow("yt-dlp", Boolean(caps.yt_dlp), caps.yt_dlp ? (caps.yt_dlp_version ? caps.yt_dlp_version : t("web.dashboard.installed")) : t("web.dashboard.missing")) +
     dashToolRow("ffmpeg", Boolean(caps.ffmpeg), caps.ffmpeg ? t("web.dashboard.installed") : t("web.dashboard.missing")) +
-    dashToolRow("libtorrent", Boolean(caps.libtorrent), caps.libtorrent ? t("web.dashboard.installed") : t("web.dashboard.missing")) +
+    dashToolRow("libtorrent", Boolean(caps.libtorrent), caps.libtorrent ? t("web.dashboard.installed") : t("web.dashboard.missing"), caps.libtorrent ? "" : (caps.libtorrent_error || "")) +
     `<div class="dash-tool"><span class="dash-tool-icon">⇄</span><span class="dash-tool-name">${esc(t("nav.ftp"))}</span>` +
     `<span class="dash-tool-state">${esc(t("web.dashboard.ftp_sites", { count: ftpSites.length }))}</span></div>` +
+    ((!caps.yt_dlp || !caps.ffmpeg || !caps.libtorrent)
+      ? `<button type="button" class="btn small primary dash-install-btn" data-dash="dl.install_tools" data-label="${esc(t("dl.action.install_tools"))}">⬇ ${esc(t("dl.action.install_tools"))}</button>`
+      : "") +
     `</section></div>`;
 
   // Transferts en cours et historique récent.
@@ -707,11 +711,125 @@ async function onPanelClick(event) {
       toast(t("common.done"));
       await refreshState(false);
     } else {
+      if (name === "dl.install_tools") toast(t("dl.action.install_tools.wait"));
       await runAction(name, button.dataset.label || button.textContent.trim(), name === "dl.clear_history");
     }
   } catch (err) {
     toast(err.message);
   }
+}
+
+/* ------------------------------------------- thème de la page web (navigateur) */
+
+const WEB_THEME_KEY = "ps5dl-web-theme";
+const WEB_ACCENTS = {
+  blue: {
+    label: "web.color.blue", accent: "#3584e4", soft: "rgba(53, 132, 228, 0.13)",
+    topA: "#1c3a6e", topB: "#2f6fd0", heroA: "#1f3a63", heroB: "#274a7d", heroC: "#1b2d4d", glow: "rgba(53, 132, 228, 0.35)",
+  },
+  violet: {
+    label: "web.color.violet", accent: "#8b5cf6", soft: "rgba(139, 92, 246, 0.15)",
+    topA: "#2a1f5e", topB: "#6b46d6", heroA: "#2a2350", heroB: "#4a3a8f", heroC: "#221c44", glow: "rgba(139, 92, 246, 0.4)",
+  },
+  green: {
+    label: "web.color.green", accent: "#2f9e63", soft: "rgba(47, 158, 99, 0.15)",
+    topA: "#113d2b", topB: "#1f8a57", heroA: "#123a2c", heroB: "#1f6b4b", heroC: "#0f2b24", glow: "rgba(47, 158, 99, 0.38)",
+  },
+  orange: {
+    label: "web.color.orange", accent: "#e8710a", soft: "rgba(232, 113, 10, 0.15)",
+    topA: "#5e2c08", topB: "#c9630b", heroA: "#4a2a0f", heroB: "#8a4b12", heroC: "#33200f", glow: "rgba(232, 113, 10, 0.38)",
+  },
+  red: {
+    label: "web.color.red", accent: "#e5484d", soft: "rgba(229, 72, 77, 0.15)",
+    topA: "#5a1418", topB: "#c8323a", heroA: "#4a1418", heroB: "#8a2229", heroC: "#331015", glow: "rgba(229, 72, 77, 0.38)",
+  },
+  pink: {
+    label: "web.color.pink", accent: "#d6409f", soft: "rgba(214, 64, 159, 0.15)",
+    topA: "#52173f", topB: "#b03385", heroA: "#451738", heroB: "#7f2863", heroC: "#2e1129", glow: "rgba(214, 64, 159, 0.38)",
+  },
+};
+
+function webTheme() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WEB_THEME_KEY) || "{}") || {};
+    return {
+      accent: WEB_ACCENTS[raw.accent] ? raw.accent : "blue",
+      scheme: (raw.scheme === "light" || raw.scheme === "dark") ? raw.scheme : "auto",
+    };
+  } catch (err) {
+    return { accent: "blue", scheme: "auto" };
+  }
+}
+
+function applyWebTheme() {
+  const theme = webTheme();
+  const palette = WEB_ACCENTS[theme.accent];
+  const root = document.documentElement;
+  root.style.setProperty("--accent", palette.accent);
+  root.style.setProperty("--accent-soft", palette.soft);
+  root.style.setProperty("--top-a", palette.topA);
+  root.style.setProperty("--top-b", palette.topB);
+  root.style.setProperty("--hero-a", palette.heroA);
+  root.style.setProperty("--hero-b", palette.heroB);
+  root.style.setProperty("--hero-c", palette.heroC);
+  root.style.setProperty("--hero-glow", palette.glow);
+  if (theme.scheme === "auto") root.removeAttribute("data-web-scheme");
+  else root.setAttribute("data-web-scheme", theme.scheme);
+  renderWebThemeMenu();
+}
+
+function setWebTheme(patch) {
+  const theme = Object.assign(webTheme(), patch);
+  try { localStorage.setItem(WEB_THEME_KEY, JSON.stringify(theme)); } catch (err) { /* stockage bloqué */ }
+  applyWebTheme();
+}
+
+function renderWebThemeMenu() {
+  const button = document.getElementById("web-theme-btn");
+  const panel = document.getElementById("web-theme-panel");
+  if (!button || !panel) return;
+  const label = t("web.theme.title");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-expanded", panel.classList.contains("hidden") ? "false" : "true");
+  const theme = webTheme();
+  panel.innerHTML =
+    `<p class="theme-title">${esc(label)}</p>` +
+    `<p class="theme-label">${esc(t("web.theme.color"))}</p>` +
+    `<div class="theme-swatches">` + Object.entries(WEB_ACCENTS).map(([key, palette]) =>
+      `<button type="button" class="theme-swatch${theme.accent === key ? " active" : ""}" data-accent="${key}" title="${esc(t(palette.label))}" aria-label="${esc(t(palette.label))}" aria-pressed="${theme.accent === key}" style="background:${palette.accent}"></button>`
+    ).join("") + `</div>` +
+    `<p class="theme-label">${esc(t("web.theme.scheme"))}</p>` +
+    `<div class="theme-schemes">` + [["auto", "web.theme.auto"], ["light", "web.theme.light"], ["dark", "web.theme.dark"]].map(([key, textKey]) =>
+      `<button type="button" class="theme-scheme${theme.scheme === key ? " active" : ""}" data-scheme="${key}" aria-pressed="${theme.scheme === key}">${esc(t(textKey))}</button>`
+    ).join("") + `</div>`;
+}
+
+function initWebTheme() {
+  applyWebTheme();
+  const button = document.getElementById("web-theme-btn");
+  const panel = document.getElementById("web-theme-panel");
+  if (!button || !panel) return;
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    panel.classList.toggle("hidden");
+    button.setAttribute("aria-expanded", panel.classList.contains("hidden") ? "false" : "true");
+  });
+  panel.addEventListener("click", (event) => {
+    const swatch = event.target.closest("[data-accent]");
+    if (swatch) { setWebTheme({ accent: swatch.dataset.accent }); return; }
+    const scheme = event.target.closest("[data-scheme]");
+    if (scheme) setWebTheme({ scheme: scheme.dataset.scheme });
+  });
+  document.addEventListener("click", (event) => {
+    if (panel.classList.contains("hidden")) return;
+    if (panel.contains(event.target) || button.contains(event.target)) return;
+    panel.classList.add("hidden");
+    button.setAttribute("aria-expanded", "false");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { panel.classList.add("hidden"); button.setAttribute("aria-expanded", "false"); }
+  });
 }
 
 /* -------------------------------------------------------------- réglages */
@@ -1640,5 +1758,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("lang-select").addEventListener("change", onLanguageChange);
   const panelEl = document.getElementById("panel");
   if (panelEl) panelEl.addEventListener("click", onPanelClick);
+  initWebTheme();
   startApp().catch(() => showLogin());
 });

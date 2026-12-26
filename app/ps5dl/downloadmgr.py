@@ -13,7 +13,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from . import ftp, i18n, paths, torrents, video
+from . import deps, ftp, i18n, paths, torrents, video
 
 DL_SCHEMA = [
     # ------------------------------------------------------------- application
@@ -323,6 +323,25 @@ def register(controller) -> None:
         downloads.clear_history()
         return {"ok": True, "message": i18n.T("dl.history.cleared")}
 
+    def install_tools(ctrl, **_kwargs):
+        """Installe les outils manquants (une seule demande de mot de passe)."""
+        _ok, remaining = deps.ensure_runtime_dependencies(
+            log=lambda line: ctrl.log(str(line), "out")
+        )
+        if ctrl.torrents is not None:
+            try:
+                ctrl.torrents.reload_engine()
+            except Exception:  # noqa: BLE001
+                pass
+        if remaining:
+            return {
+                "ok": False,
+                "message": i18n.T(
+                    "dl.action.install_tools.failed", tools=", ".join(remaining)
+                ),
+            }
+        return {"ok": True, "message": i18n.T("dl.action.install_tools.done")}
+
     controller.register_action("dl.open_folder", "dl.action.open_folder", open_folder)
     controller.register_action("dl.pause_all", "dl.action.pause_all", pause_all)
     controller.register_action("dl.resume_all", "dl.action.resume_all", resume_all)
@@ -330,6 +349,7 @@ def register(controller) -> None:
     controller.register_action(
         "dl.clear_history", "dl.action.clear_history", clear_history, danger=True
     )
+    controller.register_action("dl.install_tools", "dl.action.install_tools", install_tools)
 
     def state() -> dict:
         items = downloads.to_list()
@@ -347,6 +367,7 @@ def register(controller) -> None:
                 "yt_dlp_version": video.version(),
                 "ffmpeg": video.ffmpeg_available(),
                 "libtorrent": torrents.available(),
+                "libtorrent_error": torrents.import_error(),
             },
         }
         summary = {
