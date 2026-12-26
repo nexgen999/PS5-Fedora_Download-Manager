@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.6-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.7-blue">
   <img alt="licence" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -40,7 +40,8 @@ Fonctions propres à l'application :
 - **Dossier de destination** modifiable dans les Réglages.
 - **Notifications** de bureau à la fin d'un téléchargement.
 - **Historique** : page dédiée, conservée entre deux lancements.
-- **FTP** : onglet dédié en deux temps. D'abord un gestionnaire de serveurs
+- **FTP** (fenêtre de l'application **et** page web) : onglet dédié en deux
+  temps. D'abord un gestionnaire de serveurs
   en **tuiles** ou en **liste** (recherche, icône et couleur personnalisables,
   connexion, test, modification, duplication, suppression). Une fois connecté,
   un explorateur en deux volets (local / distant) avec fil d'Ariane, menus

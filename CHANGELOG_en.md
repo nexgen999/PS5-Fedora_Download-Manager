@@ -6,6 +6,23 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.7 — 2026-12-26
+
+### FTP: the same new interface in the application window
+
+- The **FTP** page of the GTK window is redone like the web page:
+  - **servers in tiles or list**, search, custom icon (emoji) and accent
+    color, **Connect** button, ⋯ menu and **right-click** (Connect, Test
+    connection, Edit, Duplicate, Copy address, Delete);
+  - **explorer** local / remote after **Connect**: clickable breadcrumbs,
+    file-type icons, size, date, permissions, ⋯ button and **right-click** on
+    each row or on the folder;
+  - **rename**, **permissions (chmod)** (r/w/x boxes, octal code, presets),
+    **upload** and **download** files and folders, **new folder**, **delete**
+    (whole folder after confirmation), **copy path**, **open in file
+    manager**;
+  - site window with icon, color and **Test connection**.
+
 ## 0.0.6 — 2026-12-26
 
 ### FTP redesigned in two steps

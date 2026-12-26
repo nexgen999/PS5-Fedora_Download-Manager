@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.6**.
+Version de l'application : **0.0.7**.
 
 ## 1. Présentation
 
@@ -52,7 +52,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.6-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.7-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -85,7 +85,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.6`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.7`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -311,6 +311,10 @@ l'application reconnaît seule une vidéo, une adresse FTP ou une page
 d'hébergeur.
 
 ### FTP
+
+Le nouvel onglet **FTP** est présent à l'identique dans la fenêtre de
+l'application et dans la page web : même écran des serveurs, même explorateur,
+mêmes menus d'actions.
 
 L'onglet **FTP** fonctionne en deux temps.
 

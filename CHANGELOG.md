@@ -6,6 +6,24 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.7 — 26/12/2026
+
+### FTP : la même nouvelle interface dans la fenêtre de l'application
+
+- La page **FTP** de la fenêtre GTK est refaite comme la page web :
+  - **serveurs en tuiles ou en liste**, recherche, icône personnalisable
+    (emoji) et couleur d'accent, bouton **Connecter**, menu ⋯ et **clic
+    droit** (Connecter, Tester la connexion, Modifier, Dupliquer, Copier
+    l'adresse, Supprimer) ;
+  - **explorateur** local / distant après **Connecter** : fil d'Ariane
+    cliquable, icônes par type de fichier, taille, date, permissions, bouton
+    ⋯ et **clic droit** sur chaque ligne ou sur le dossier ;
+  - **renommer**, **permissions (chmod)** (cases r/w/x, code octal,
+    préréglages), **envoyer** et **télécharger** fichiers et dossiers,
+    **nouveau dossier**, **supprimer** (dossier complet après confirmation),
+    **copier le chemin**, **ouvrir dans le gestionnaire de fichiers** ;
+  - fenêtre de site avec icône, couleur et **Tester la connexion**.
+
 ## 0.0.6 — 26/12/2026
 
 ### FTP repensé en deux étapes

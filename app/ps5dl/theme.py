@@ -69,6 +69,46 @@ TERMINAL_CSS = """
 .ps5-progress-running progress {
   background-color: @accent_bg_color;
 }
+.ps5-ftp-icon {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 6px;
+  border-radius: 12px;
+  font-size: 20px;
+  background-color: alpha(@accent_bg_color, 0.14);
+  color: @accent_color;
+}
+.ps5-ftp-icon.small {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px;
+  font-size: 16px;
+  border-radius: 10px;
+}
+.ps5-ftp-icon.c-blue { background-color: alpha(#3584e4, 0.18); color: #3584e4; }
+.ps5-ftp-icon.c-violet { background-color: alpha(#8b6cf6, 0.20); color: #8b6cf6; }
+.ps5-ftp-icon.c-rose { background-color: alpha(#e0567a, 0.20); color: #e0567a; }
+.ps5-ftp-icon.c-amber { background-color: alpha(#f0a020, 0.22); color: #c47f07; }
+.ps5-ftp-icon.c-green { background-color: alpha(#26a269, 0.18); color: #26a269; }
+.ps5-ftp-icon.c-teal { background-color: alpha(#14a3b8, 0.20); color: #14a3b8; }
+.ps5-ftp-icon.c-slate { background-color: alpha(#64748b, 0.20); color: #64748b; }
+.ps5-ftp-card {
+  padding: 14px;
+}
+.ps5-ftp-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: alpha(currentColor, 0.08);
+}
+.ps5-ftp-mode {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.07);
+  font-family: "DejaVu Sans Mono", monospace;
+}
+.ps5-ftp-empty-art {
+  font-size: 40px;
+}
 """
 
 
