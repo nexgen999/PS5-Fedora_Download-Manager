@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=PS5 Fedora - Download Manager
+Name[fr]=PS5 Fedora - Download Manager
+Comment=Download manager for PS5 Fedora
+Comment[fr]=Gestionnaire de téléchargements pour PS5 Fedora
+Exec=ps5-download-manager
+Icon=ps5-download-manager
+Terminal=false
+Categories=Utility;System;
+Keywords=ps5;fedora;download;downloads;telechargement;gtk;libadwaita;
+StartupNotify=true
+StartupWMClass=io.github.nexgen999.Ps5DownloadManager

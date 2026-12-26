@@ -1,0 +1,269 @@
+# PS5 Fedora - Download Manager — Documentation
+
+Cette documentation complète la présentation du [README](../../README.md).
+Elle est en français ; la version anglaise est dans
+[docs/en/guide.md](../en/guide.md).
+
+Version de l'application : **0.0.1**.
+
+## 1. Présentation
+
+**PS5 Fedora - Download Manager** est le gestionnaire de téléchargements de
+PS5 Fedora pour le bureau Fedora (GTK 4 / Libadwaita). Il repose sur la base
+commune PS5 Fedora : interface, Accueil à trois onglets, terminal, mises à
+jour, 13 langues, contrôle web, désinstallation et paquets.
+
+L'application ajoute ses propres pages et réglages : **Téléchargements**,
+**Historique**, dossier de destination, téléchargements simultanés, limite de
+vitesse, reprise automatique et notifications.
+
+## 2. Installation
+
+### 2.1 En une ligne (recommandé)
+
+Dans un terminal Fedora :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nexgen999/PS5-Fedora_Download-Manager/main/install.sh | bash
+```
+
+Puis lance l'application :
+
+```bash
+ps5-download-manager
+```
+
+Ou depuis le menu des applications : **PS5 Fedora - Download Manager**.
+
+Ce que fait l'installateur :
+
+- il copie l'application dans `~/.local/share/ps5-download-manager` ;
+- il crée le lien `~/.local/bin/ps5-download-manager` ;
+- il ajoute l'entrée du menu (`~/.local/share/applications`) et les icônes ;
+- il installe les paquets manquants (Python 3, PyGObject, GTK 4, Libadwaita)
+  avec `dnf` après la demande de mot de passe administrateur graphique
+  (`pkexec`). Rien à chercher.
+
+Seuls les fichiers de l'application sont copiés : le code, les langues, les
+icônes, la page web, la version et la licence. Jamais la documentation.
+
+### 2.2 Avec les paquets
+
+- **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
+  releases GitHub. Installation :
+  `sudo dnf install ./ps5-download-manager-0.0.1-1.fc41.noarch.rpm`.
+- **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
+  Rends-la exécutable et lance-la. Elle contient l'application et utilise
+  Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
+  Si FUSE n'est pas installé, lance-la avec `--appimage-extract-and-run`.
+- **Archive** : `ps5-download-manager-<version>.tar.gz` avec `install.sh` à
+  l'intérieur : `./install.sh` depuis le dossier décompressé.
+
+### 2.3 Options de l'installateur
+
+```text
+--source DIR   installe depuis un dossier app/ donné
+--uninstall    supprime l'application (garde les réglages)
+--no-deps      n'installe aucun paquet système
+-h, --help     affiche l'aide
+```
+
+## 3. Premier lancement
+
+1. La fenêtre s'ouvre sur **Accueil → Informations**.
+2. Au **premier lancement seulement**, une popup bilingue (français /
+   anglais) demande la langue de l'application. Choisis une langue, puis
+   clique sur **Continuer · Continue**.
+   Si tu fermes la popup sans choisir, l'application prend la langue du
+   système si elle existe, sinon l'anglais.
+3. La langue se change ensuite dans **Accueil → Réglages → Langue**.
+4. La page de contrôle web démarre automatiquement sur le port **8787**.
+
+## 4. Interface
+
+### 4.1 En-tête
+
+- **Au centre** : l'icône et le titre de l'application.
+- **À droite** : la version (`v0.0.1`), le bouton de mise à jour (icône de
+  flèche), l'icône du terminal.
+
+### 4.2 Barre latérale
+
+Le premier élément est toujours **Accueil**. Viennent ensuite les pages de
+l'application : **Téléchargements** et **Historique**.
+
+### 4.3 Accueil : trois onglets
+
+- **Informations** : version, mode d'installation, langue, licence, adresse de
+  la page web, accès web, notes de version, dépôt GitHub, désinstallation.
+- **Mises à jour** : version installée, dernière version, état, boutons
+  « Vérifier les mises à jour » et « Installer la mise à jour », réglages de
+  mise à jour.
+- **Réglages** : apparence, langue, application (démarrage, dossier de
+  destination, téléchargements simultanés, limite de vitesse, reprise
+  automatique, notifications), contrôle web, compte.
+
+### 4.4 Terminal
+
+Clique sur l'icône terminal en haut à droite : la page **Terminal** s'ouvre en
+plein écran, avec une flèche de retour. En haut, le journal coloré des commandes
+et des téléchargements en direct ; en bas, un champ pour taper une commande
+(flèches haut/bas pour l'historique). Boutons : arrêter, copier, effacer. Les
+commandes tapées sur la page web s'affichent aussi dans ce terminal.
+
+### 4.5 Barre de progression
+
+En bas de la fenêtre, une barre suit les téléchargements et les tâches. Elle
+apparaît quand une tâche tourne et reste visible même si le terminal est fermé.
+
+### 4.6 Notes de version
+
+Elles s'ouvrent **en plein écran dans l'application** (Accueil → Informations →
+Notes de version, ou onglet Mises à jour). La flèche de retour revient à la
+page précédente.
+
+## 5. Langues
+
+Langues fournies : anglais (langue principale), français, espagnol, allemand,
+italien, portugais du Brésil, espagnol d'Argentine, russe, chinois simplifié,
+japonais, arabe, turc, arabe du Maroc.
+
+- Un fichier par langue dans `app/langs/<code>.json`.
+- Une clé absente est lue en anglais.
+- L'arabe s'affiche de droite à gauche (fenêtre et page web).
+- Le changement de langue dans les Réglages s'applique tout de suite, dans la
+  fenêtre et sur la page web.
+- La documentation (README, CHANGELOG, ce guide) existe seulement en français
+  et en anglais.
+
+## 6. Mises à jour
+
+- Au démarrage, si « Vérifier les mises à jour » est coché, l'application
+  vérifie GitHub Releases (repli : `app/version.txt` de la branche `main`).
+- Si une version plus récente existe et que « Installer automatiquement » est
+  coché : téléchargement, installation, redémarrage sur la nouvelle version.
+- Le bouton en haut à droite lance la vérification (ou l'installation si une
+  version est disponible).
+- Modes couverts : installation `~/.local` (archive), RPM (`dnf`), AppImage
+  (remplacement du fichier).
+- Les réglages de l'utilisateur sont toujours conservés.
+
+## 7. Contrôle web
+
+- Adresse : `http://<ip-du-pc>:8787/` (l'adresse exacte est dans **Accueil →
+  Informations → Adresse de la page web**).
+- Actif au premier lancement, sans mot de passe.
+- Le port se change dans **Réglages → Contrôle web → Port web**. Chaque app a
+  son port : Base 8780, System Manager 8781, Gaming Center 8782, Waydroid 8783,
+  Desktop Themer 8784, Web-Server-Manager 8785, First-Run Assistant 8786,
+  Download Manager 8787.
+- **Accès réseau** : « Réseau local » (défaut) ou « Cet ordinateur seulement ».
+- **Compte facultatif** : Réglages → Compte (ou page web → Compte). Crée un
+  nom d'utilisateur et un mot de passe pour protéger l'accès. Le mot de passe
+  est stocké haché (PBKDF2-SHA256, 200 000 tours). Ensuite, la page demande la
+  connexion ; « Retirer le mot de passe » remet l'accès libre.
+- La page web a un style tableau de bord (type Synology / macOS), utilisable
+  sur tablette : tableau de bord, réglages, actions, téléchargements, terminal,
+  mises à jour, compte, application (dont désinstallation).
+- Chaque changement fait sur la page web s'applique tout de suite dans la
+  fenêtre, et l'inverse aussi.
+- La page fonctionne seulement tant que l'application est ouverte.
+- Si le port est bloqué par le pare-feu Fedora, ouvre-le par exemple avec :
+  `sudo firewall-cmd --add-port=8787/tcp --permanent && sudo firewall-cmd --reload`.
+
+## 8. Téléchargements
+
+### 8.1 Page Téléchargements
+
+Ajoute une adresse `http://`, `https://` ou `ftp://`. Chaque ligne montre le
+nom, l'état, la progression et la taille. Boutons : pause, reprendre (reprise
+HTTP `Range`), annuler, retirer, ouvrir le dossier. Dans la barre du haut :
+ouvrir le dossier des téléchargements et vider la liste des terminés.
+
+- Les fichiers vont dans `~/Downloads/ps5-download-manager/` par défaut, ou
+  dans le dossier choisi dans **Réglages → Application → Dossier de
+  destination**.
+- Un fichier en cours est écrit en `.part` puis renommé à la fin : jamais de
+  fichier incomplet.
+- Plusieurs téléchargements peuvent tourner en même temps (1 à 5, défaut 2).
+- La limite de vitesse (Ko/s) s'applique à chaque téléchargement ; 0 = illimité.
+- À la fin d'un téléchargement, une notification de bureau s'affiche (si
+  l'option est cochée).
+- Si « Reprise automatique » est coché, les téléchargements non terminés
+  reprennent au prochain démarrage de l'application.
+
+### 8.2 Page Historique
+
+Liste les téléchargements terminés : nom, date, taille, dossier. Le bouton
+dossier ouvre le dossier du fichier ; la corbeille dans la barre du haut efface
+l'historique. L'historique est conservé dans
+`~/.local/state/ps5-download-manager/downloads.json` (100 entrées au maximum).
+
+### 8.3 Actions (fenêtre web)
+
+Les mêmes actions sont disponibles dans la page web : ouvrir le dossier, tout
+mettre en pause, tout reprendre, vider la liste des terminés, effacer
+l'historique.
+
+## 9. Réglages
+
+| Réglage | Effet |
+| --- | --- |
+| Thème | Clair, sombre ou système |
+| Couleur d'accentuation | Système ou bleu, bleu-vert, vert, jaune, orange, rouge, rose, violet |
+| Animations | Transitions de la fenêtre |
+| Densité | Confortable ou compacte |
+| Langue | Langue de l'interface et de la page web |
+| Vérifier les mises à jour | Au démarrage ; installe aussi la mise à jour |
+| Installer automatiquement | Sans question |
+| Redémarrer après une mise à jour | Rouvre l'app sur la nouvelle version |
+| Lancer au démarrage | Crée `~/.config/autostart/ps5-download-manager.desktop` (désactivé par défaut) |
+| Dossier de destination | Vide = `~/Downloads/ps5-download-manager/` |
+| Téléchargements simultanés | 1 à 5 fichiers en même temps (défaut 2) |
+| Limite de vitesse | En Ko/s ; 0 = illimité |
+| Reprise automatique | Reprend les téléchargements non terminés au démarrage |
+| Notifications | Notification de bureau à la fin d'un téléchargement |
+| Contrôle web | Active / désactive la page web |
+| Accès réseau | Réseau local ou cet ordinateur seulement |
+| Port web | 1024 à 65535 (défaut 8787) ; le serveur redémarre sur le nouveau port |
+| Compte | Nom + mot de passe facultatifs |
+
+Les réglages sont dans `~/.config/ps5-download-manager/config.json`.
+
+## 10. Désinstallation
+
+- Depuis l'application : **Accueil → Informations → Désinstaller l'application**
+  (confirmation demandée, l'app se ferme ensuite).
+- En ligne de commande :
+  `curl -fsSL https://raw.githubusercontent.com/nexgen999/PS5-Fedora_Download-Manager/main/install.sh | bash -s -- --uninstall`
+- Ou : `~/.local/share/ps5-download-manager/install.sh --uninstall`.
+
+Les fichiers de l'application sont supprimés. Les réglages
+(`~/.config/ps5-download-manager`), l'historique et les téléchargements
+(`~/Downloads/ps5-download-manager`) sont conservés.
+
+## 11. Version
+
+- L'application commence en **0.0.1** et reste en `0.0.x`.
+- Seul l'auteur décide du passage à `0.1.0`, `0.2.0`…
+- La version est dans `app/version.txt` (source unique). Le tag de release est
+  `v0.0.1`, `v0.1.0`, etc.
+
+## 12. En cas de problème
+
+- **L'app ne démarre pas** : lance `ps5-download-manager --deps` pour voir les
+  paquets manquants, puis `ps5-download-manager --install-deps` pour les
+  installer.
+- **Page web inaccessible** : vérifie le port dans Accueil → Informations,
+  choisis « Réseau local », et ouvre le port dans le pare-feu.
+- **Téléchargement en erreur** : l'erreur s'affiche sur la ligne ; corrige
+  l'adresse ou la connexion, puis clique sur reprendre.
+- **Mise à jour impossible** : vérifie la connexion Internet ; les journaux
+  sont dans le terminal.
+- **Développement** : `python3 app/ps5-download-manager --page downloads`
+  depuis le dépôt. `PS5DL_LANG=fr` force la langue ; `PS5DL_SKIP_DEPS=1`
+  saute la vérification des dépendances.
+
+## 13. Licence
+
+GPL-3.0-or-later. Voir [LICENSE](../../LICENSE).
