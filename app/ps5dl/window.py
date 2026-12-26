@@ -12,16 +12,20 @@ from . import i18n, paths  # noqa: E402
 from .controller import ActionError  # noqa: E402
 from .pages.changelog import ChangelogPage  # noqa: E402
 from .pages.downloads import DownloadsPage  # noqa: E402
+from .pages.ftp_page import FTPPage  # noqa: E402
 from .pages.history_page import HistoryPage  # noqa: E402
 from .pages.home import HomePage  # noqa: E402
 from .pages.image_page import ImagePage  # noqa: E402
 from .pages.language_dialog import LanguageDialog  # noqa: E402
 from .pages.terminal_page import TerminalPage  # noqa: E402
+from .pages.torrent_page import TorrentPage  # noqa: E402
 from .theme import ThemeSync  # noqa: E402
 
 NAV_ENTRIES = (
     ("home", "go-home-symbolic", "nav.home"),
     ("downloads", "folder-download-symbolic", "nav.downloads"),
+    ("ftp", "network-workgroup-symbolic", "nav.ftp"),
+    ("torrent", "folder-remote-symbolic", "nav.torrent"),
     ("history", "document-open-recent-symbolic", "nav.history"),
 )
 
@@ -156,6 +160,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.pages = {
             "home": HomePage(self),
             "downloads": DownloadsPage(self),
+            "ftp": FTPPage(self),
+            "torrent": TorrentPage(self),
             "history": HistoryPage(self),
         }
 
@@ -317,10 +323,21 @@ class MainWindow(Adw.ApplicationWindow):
             elif kind == "downloads":
                 downloads = self.pages.get("downloads")
                 if downloads is not None:
-                    downloads.rebuild_list()
+                    downloads.refresh()
                 history = self.pages.get("history")
                 if history is not None:
-                    history.reload()
+                    count = len(self.controller.downloads.history_list())
+                    if getattr(self, "_history_count", -1) != count:
+                        self._history_count = count
+                        history.reload()
+            elif kind == "torrents":
+                torrent = self.pages.get("torrent")
+                if torrent is not None:
+                    torrent.refresh()
+            elif kind == "ftp":
+                ftp_page = self.pages.get("ftp")
+                if ftp_page is not None and self._current_tag == "ftp":
+                    ftp_page._reload_sites(keep=ftp_page._site_id)
             elif kind == "restart":
                 self.app.restart_app()
             elif kind == "uninstall":
@@ -398,6 +415,7 @@ class MainWindow(Adw.ApplicationWindow):
             home.reload()
         history = self.pages.get("history")
         if history is not None:
+            self._history_count = len(self.controller.downloads.history_list())
             history.reload()
         self._refresh_update_button()
 

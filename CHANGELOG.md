@@ -26,6 +26,55 @@ la base commune PS5 Fedora.
 - Actions : ouvrir le dossier, tout mettre en pause, tout reprendre, vider la
   liste des terminés, effacer l'historique.
 
+### Tableau, statistiques et correction
+
+- **Correction** : le bouton « Ouvrir le dossier » de la fenêtre ouvre le
+  dossier configuré (et plus le dossier par défaut). Ouverture plus fiable
+  (`Gio.AppInfo` puis `xdg-open`).
+- Téléchargements présentés en **tableau** : icône, nom, état, progression,
+  taille, vitesse, boutons Démarrer / Arrêter / Effacer.
+- **Panneau d'informations** : vitesse totale, actifs, terminés, données
+  reçues, taille restante.
+- Choix du type à l'ajout : automatique, vidéo (meilleure, 1080p, 720p, 480p),
+  audio MP3 ou FLAC.
+- **Page web** : tableau des téléchargements, statistiques, choix du type,
+  actions groupées, réglages groupés par catégorie.
+
+### FTP
+
+- **Onglet FTP** avec gestionnaire de sites (nom, serveur, port, utilisateur,
+  mot de passe, FTPS, mode passif, dossier de départ) ; mots de passe stockés
+  dans `~/.local/state/ps5-download-manager/ftp_sites.json` (permissions 600).
+- **Vue en deux volets** : dossiers locaux à gauche, dossiers distants à
+  droite ; navigation, nouveau dossier, suppression, envoi et téléchargement.
+- Les adresses `ftp://` directes passent toujours par le gestionnaire de
+  téléchargements.
+
+### Torrents
+
+- **Onglet Torrents** : liens magnet, fichiers `.torrent`, tableau (nom,
+  progression, taille, vitesse), pause, reprise, retrait, statistiques.
+- Moteur **libtorrent** facultatif (`python3-libtorrent`) ; les torrents sont
+  mémorisés et relancés au démarrage.
+
+### Vidéo et streaming
+
+- Téléchargement **YouTube** et sites vidéo via **yt-dlp** (qualité 4K à 360p,
+  audio seul MP3 / FLAC / M4A).
+- Conversion **MP4** avec **ffmpeg** quand c'est nécessaire.
+
+### Hébergeurs
+
+- Résolution des pages **gofile.io**, **mediafire.com**, **akirabox.com**,
+  **vikingfile.com** et **mega.nz** (`megatools`) avant téléchargement.
+- Jeton Gofile facultatif dans les réglages HTTP.
+
+### Réglages par catégorie
+
+- Nouvelles sections : **HTTP** (User-Agent, nouveaux essais, jeton Gofile),
+  **FTP** (mode passif, délai), **Torrents** (port, partage, pairs), **Vidéo**
+  (qualité, format audio, conversion MP4).
+
 ### Interface commune (base PS5 Fedora)
 
 - Fenêtre GTK 4 / Libadwaita avec barre latérale (Accueil, Téléchargements,

@@ -259,3 +259,78 @@ The app files are removed. Settings
 ## 13. License
 
 GPL-3.0-or-later. See [LICENSE](../../LICENSE).
+
+## Full manager: table, FTP, torrents, video and file hosts
+
+### Download table
+
+The **Downloads** page shows a table: icon, name, status, progress bar with
+received / total size, speed and **Start** (▶), **Stop** (⏸ / ⏹) and
+**Delete** (🗑) buttons. A panel on top sums up total speed, active downloads,
+finished downloads, received data and remaining size. The type selector forces
+a video (best, 1080p, 720p, 480p) or audio (MP3, FLAC); in "Automatic" mode
+the app recognises videos, FTP addresses and file host pages by itself.
+
+### FTP
+
+The **FTP** tab holds a site manager: **New site** asks for a name, server,
+port, user, password, FTPS encryption, passive mode and starting remote
+folder. Passwords are stored in `~/.local/state/ps5-download-manager/ftp_sites.json`
+(mode 600) and are never sent back to the web page.
+
+Below the manager, the two-pane view shows **local** folders on the left and
+**remote** folders on the right:
+
+- double-click a folder to open it, ↑ goes to the parent folder;
+- select a local file then **Upload** (→) to send it to the server;
+- select a remote file then **Download** (←) to add it to the download manager
+  (Downloads tab);
+- **New folder** and **Delete** act on their own pane.
+
+Direct `ftp://` addresses are still accepted in the download URL field.
+
+### Torrents
+
+The **Torrents** tab accepts a `magnet:?xt=…` link or a `.torrent` file (type
+its path or use **Browse**). The table shows name, progress, size, speed and
+pause / resume / remove buttons. The engine is **libtorrent**
+(`sudo dnf install python3-libtorrent`); without it the page shows the command
+to run. Torrents start again at the next launch.
+
+### Video and streaming
+
+Paste a YouTube address or any other yt-dlp site, then choose the type in the
+selector (Video, 1080p, 720p, 480p, Audio MP3, Audio FLAC), or keep
+"Automatic": the app recognises the site. Formats and conversion use
+**ffmpeg**:
+
+```bash
+sudo dnf install yt-dlp ffmpeg
+```
+
+The **Video / Streaming** settings set the default quality, audio format (MP3,
+FLAC, M4A) and MP4 conversion.
+
+### File hosts
+
+Share pages from these hosts are resolved automatically before download:
+
+| Site | Method |
+| --- | --- |
+| gofile.io | Gofile API (guest account, or Premium token in Settings → HTTP) |
+| mediafire.com | download button of the page |
+| akirabox.com | public `/api/files` API |
+| vikingfile.com | direct link of the `/f/…` page |
+| mega.nz | `megadl` command (`megatools` package) |
+
+```bash
+sudo dnf install megatools
+```
+
+### Settings by category
+
+Settings are split into sections: **Application** (folder, parallel downloads,
+speed limit, resume, notifications), **HTTP** (User-Agent, retries, Gofile
+token), **FTP** (passive mode, timeout), **Torrents** (port, sharing, peers),
+**Video / Streaming** (quality, audio, MP4) and **Web control**. Every
+category appears in the window and in the web page.

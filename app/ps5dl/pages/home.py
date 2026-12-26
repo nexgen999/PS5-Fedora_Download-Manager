@@ -290,7 +290,8 @@ class SettingsTab(WidePage):
         self.window = window
         self.controller = window.controller
         self.form = SchemaForm(self.controller, on_error=window.toast)
-        for section in ("appearance", "language", "application", "network"):
+        ordered = [key for key, _label in self.controller.sections()]
+        for section in ordered:
             self.form.add_section(self, section)
         self.account = AccountGroup(window)
         self.add(self.account)

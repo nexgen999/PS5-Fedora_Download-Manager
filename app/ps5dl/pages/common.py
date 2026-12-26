@@ -13,7 +13,14 @@ from gi.repository import Adw, Gtk  # noqa: E402
 
 
 def open_uri(uri: str) -> None:
-    """Ouvre une adresse http(s) / fichier dans l'application du système."""
+    """Ouvre une adresse http(s) ou un fichier avec l'application du système."""
+    try:
+        from gi.repository import Gio
+
+        Gio.AppInfo.launch_default_for_uri(uri, None)
+        return
+    except Exception:  # noqa: BLE001 - repli sur xdg-open
+        pass
     try:
         launcher = Gtk.UriLauncher.new(uri)
         launcher.launch(None, None, None, None)
@@ -29,7 +36,13 @@ def open_uri(uri: str) -> None:
 
 
 def open_folder(path: str | Path) -> None:
-    open_uri(Path(path).expanduser().as_uri())
+    """Ouvre un dossier dans le gestionnaire de fichiers (crée le dossier s'il manque)."""
+    folder = Path(path).expanduser()
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    open_uri(folder.resolve().as_uri())
 
 
 class WidePage(Gtk.ScrolledWindow):

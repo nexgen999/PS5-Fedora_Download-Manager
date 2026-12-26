@@ -6,6 +6,7 @@ import hashlib
 import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
@@ -13,6 +14,10 @@ from typing import Any, Callable
 from . import paths
 
 USER_AGENT = f"PS5FedoraDownloadManager/{paths.APP_VERSION} (+{paths.REPO_URL})"
+BROWSER_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+)
 Progress = Callable[[int, "int | None"], None]
 
 
@@ -20,8 +25,16 @@ class NetError(RuntimeError):
     """Erreur réseau, message lisible par l'utilisateur."""
 
 
-def fetch_text(url: str, timeout: int = 20) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def fetch_text(
+    url: str,
+    timeout: int = 20,
+    headers: dict[str, str] | None = None,
+    data: bytes | None = None,
+) -> str:
+    """Lit une page ou une réponse texte (GET, ou POST si ``data`` est donné)."""
+    merged = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+    merged.update(headers or {})
+    request = urllib.request.Request(url, data=data, headers=merged)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read().decode("utf-8", "replace")
@@ -29,10 +42,18 @@ def fetch_text(url: str, timeout: int = 20) -> str:
         raise NetError(str(exc)) from exc
 
 
-def fetch_json(url: str, timeout: int = 20) -> Any:
-    request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
-    )
+def fetch_json(
+    url: str,
+    timeout: int = 20,
+    headers: dict[str, str] | None = None,
+    data: bytes | None = None,
+) -> Any:
+    merged = {
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, application/vnd.github+json",
+    }
+    merged.update(headers or {})
+    request = urllib.request.Request(url, data=data, headers=merged)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = response.read()
@@ -44,34 +65,25 @@ def fetch_json(url: str, timeout: int = 20) -> Any:
         raise NetError("Réponse JSON invalide") from exc
 
 
-def download(
+def _one_download(
     url: str,
+    temporary: Path,
     destination: Path,
     *,
-    progress: Progress | None = None,
-    resume: bool = True,
-    timeout: int = 30,
-    speed_limit_kbps: int = 0,
+    progress: Progress | None,
+    resume: bool,
+    timeout: int,
+    limit_bytes: int,
+    headers: dict[str, str],
 ) -> int:
-    """Télécharge ``url`` vers ``destination`` ; renvoie le nombre d'octets.
-
-    Le fichier est écrit dans ``<destination>.part`` puis renommé à la fin.
-    Si un fichier ``.part`` existe et ``resume`` est vrai, la reprise utilise
-    l'en-tête HTTP ``Range``. Le fichier ``.part`` est conservé en cas d'arrêt.
-    Les adresses ``ftp://`` sont acceptées (sans reprise ``Range``).
-    ``speed_limit_kbps`` limite le débit en Ko/s (0 = illimité).
-    """
-    destination = Path(destination)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".part")
     is_ftp = str(url).lower().startswith("ftp://")
     existing = temporary.stat().st_size if (resume and not is_ftp and temporary.is_file()) else 0
-    headers = {"User-Agent": USER_AGENT}
+    request_headers = {"User-Agent": USER_AGENT}
+    request_headers.update(headers or {})
     if existing:
-        headers["Range"] = f"bytes={existing}-"
-    limit_bytes = max(0, int(speed_limit_kbps)) * 1024
+        request_headers["Range"] = f"bytes={existing}-"
     started = time.monotonic()
-    request = urllib.request.Request(url, headers=headers)
+    request = urllib.request.Request(url, headers=request_headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             status = getattr(response, "status", 200)
@@ -119,9 +131,66 @@ def download(
         raise NetError(str(exc)) from exc
 
 
+def download(
+    url: str,
+    destination: Path,
+    *,
+    progress: Progress | None = None,
+    resume: bool = True,
+    timeout: int = 30,
+    speed_limit_kbps: int = 0,
+    headers: dict[str, str] | None = None,
+    retries: int = 0,
+) -> int:
+    """Télécharge ``url`` vers ``destination`` ; renvoie le nombre d'octets.
+
+    Le fichier est écrit dans ``<destination>.part`` puis renommé à la fin.
+    Si un fichier ``.part`` existe et ``resume`` est vrai, la reprise utilise
+    l'en-tête HTTP ``Range``. Le fichier ``.part`` est conservé en cas d'arrêt.
+    Les adresses ``ftp://`` sont acceptées (sans reprise ``Range``).
+    ``speed_limit_kbps`` limite le débit en Ko/s (0 = illimité).
+    ``headers`` ajoute des en-têtes HTTP (Cookie, Referer…).
+    ``retries`` relance le téléchargement après une erreur réseau.
+    """
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".part")
+    limit_bytes = max(0, int(speed_limit_kbps)) * 1024
+    attempts = max(1, int(retries) + 1)
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            return _one_download(
+                url,
+                temporary,
+                destination,
+                progress=progress,
+                resume=resume,
+                timeout=timeout,
+                limit_bytes=limit_bytes,
+                headers=headers or {},
+            )
+        except NetError as exc:
+            last_error = exc
+            if attempt + 1 >= attempts or not str(url).lower().startswith(("http://", "https://")):
+                raise
+            time.sleep(min(5, 1 + attempt))
+    raise last_error or NetError("échec du téléchargement")
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
         for chunk in iter(lambda: handle.read(256 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def append_query(url: str, **params: str) -> str:
+    """Ajoute des paramètres à une adresse sans casser ceux déjà présents."""
+    parsed = urllib.parse.urlsplit(url)
+    query = dict(urllib.parse.parse_qsl(parsed.query))
+    query.update({key: str(value) for key, value in params.items()})
+    return urllib.parse.urlunsplit(
+        (parsed.scheme, parsed.netloc, parsed.path, urllib.parse.urlencode(query), parsed.fragment)
+    )

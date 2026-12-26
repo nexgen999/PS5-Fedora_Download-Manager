@@ -22,6 +22,10 @@ SECTIONS: list[tuple[str, str]] = [
     ("language", "settings.section.language"),
     ("updates", "settings.section.updates"),
     ("application", "settings.section.application"),
+    ("http", "settings.section.http"),
+    ("ftp", "settings.section.ftp"),
+    ("torrent", "settings.section.torrent"),
+    ("video", "settings.section.video"),
     ("network", "settings.section.network"),
 ]
 
