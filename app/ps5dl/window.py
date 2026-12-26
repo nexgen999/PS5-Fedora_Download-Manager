@@ -257,12 +257,16 @@ class MainWindow(Adw.ApplicationWindow):
             button.connect("clicked", lambda *_, cb=callback: cb())
             self.actions_box.append(button)
 
-    def open_changelog(self) -> None:
+    def open_page(self, page) -> None:
+        """Ouvre une page pleine (journal, releases Git...) avec bouton retour."""
         try:
-            self.nav.push(ChangelogPage(self))
+            self.nav.push(page)
         except Exception:  # noqa: BLE001
             pass
         self._sync_header()
+
+    def open_changelog(self) -> None:
+        self.open_page(ChangelogPage(self))
 
     def open_image(self, path) -> None:
         try:

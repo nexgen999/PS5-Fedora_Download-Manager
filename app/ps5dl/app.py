@@ -163,7 +163,68 @@ class DownloadManagerApplication(Adw.Application):
                 pass
 
 
+def _claim_launch(window_seconds: float = 12.0) -> bool:
+    """Refuse un lancement en double juste après un démarrage.
+
+    Après une mise à jour, une ancienne version relançait l'application deux
+    fois. La première instance prend le verrou et continue ; la seconde voit
+    qu'une instance vient de démarrer et s'arrête sans ouvrir de fenêtre.
+    """
+    import fcntl
+    import json
+    import os
+    import time
+
+    paths.ensure_dirs()
+    lock_path = paths.STATE_HOME / "launch.lock"
+    try:
+        handle = open(lock_path, "a+", encoding="utf-8")
+    except OSError:
+        return True
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        handle.seek(0)
+        raw = handle.read()
+        now = time.time()
+        previous: dict = {}
+        try:
+            loaded = json.loads(raw) if raw.strip() else {}
+            if isinstance(loaded, dict):
+                previous = loaded
+        except ValueError:
+            previous = {}
+        try:
+            pid = int(previous.get("pid") or 0)
+            started = float(previous.get("ts") or 0)
+        except (TypeError, ValueError):
+            pid, started = 0, 0.0
+        if pid and pid != os.getpid() and 0 <= now - started < window_seconds:
+            alive = True
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                alive = False
+            except PermissionError:
+                alive = True
+            if alive:
+                return False
+        handle.seek(0)
+        handle.truncate()
+        handle.write(json.dumps({"pid": os.getpid(), "ts": now}))
+        handle.flush()
+        return True
+    except OSError:
+        return True
+    finally:
+        try:
+            handle.close()
+        except OSError:
+            pass
+
+
 def main(initial_page: str | None = None, remaining: list[str] | None = None) -> int:
+    if not _claim_launch():
+        return 0
     application = DownloadManagerApplication(initial_page)
     argv = [sys.argv[0], *(remaining or [])]
     return application.run(argv)

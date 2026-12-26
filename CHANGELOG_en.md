@@ -6,6 +6,20 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.9 — 2026-12-26
+
+### Git fixes and reading comfort
+
+- **Table view (app)**: the sidebar keeps a fixed width and the table fills
+  the remaining width. Columns are adjusted and long texts are shortened
+  with a tooltip. The table no longer squeezes into a corner of the page.
+- **Repository releases**: they now open in a **full page** with the header
+  back button (like the changelog) instead of a window. The Refresh button
+  stays available in the header.
+- **Double launch**: after an update, a double launch within 12 seconds of
+  startup is ignored. The window no longer opens twice, even when an older
+  version relaunches the app twice.
+
 ## 0.0.8 — 2026-12-26
 
 ### Git repositories: new menu in the app and the web page

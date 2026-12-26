@@ -640,38 +640,42 @@ class TokensDialog(Adw.Window):
         )
 
 
-class ReleasesDialog(Adw.Window):
-    """Releases d'un dépôt et téléchargement des assets."""
+class RepoReleasesPage(Adw.NavigationPage):
+    """Page pleine : releases d'un dépôt et téléchargement des assets.
 
-    def __init__(self, parent, page, repo: dict) -> None:
+    S'ouvre comme le journal des versions (bouton retour dans l'en-tête)
+    pour garder une lecture confortable sur toute la largeur de la fenêtre.
+    """
+
+    def __init__(self, window, page, repo: dict) -> None:
+        super().__init__(
+            title=i18n.T("git.repo.releases.title", name=str(repo.get("name") or "")),
+            tag="git-releases",
+        )
+        self.window = window
         self.page = page
         self.repo = dict(repo)
         self.repo_id = str(repo.get("id") or "")
-        super().__init__(
-            transient_for=parent,
-            modal=True,
-            title=i18n.T("git.repo.releases.title", name=str(repo.get("name") or "")),
-            default_width=760,
-            default_height=760,
+        self.header_buttons = [
+            ("view-refresh-symbolic", i18n.T("ftp.refresh"), self._refresh),
+        ]
+        self.scroller = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.column = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_top=14,
+            margin_bottom=18,
+            margin_start=24,
+            margin_end=24,
         )
-        toolbar = Adw.ToolbarView()
-        header = Adw.HeaderBar()
-        close_button = Gtk.Button(label=i18n.T("common.close"))
-        close_button.connect("clicked", lambda *_: self.close())
-        header.pack_start(close_button)
-        self.refresh_button = icon_button("view-refresh-symbolic", i18n.T("ftp.refresh"), self._refresh)
-        header.pack_end(self.refresh_button)
-        toolbar.add_top_bar(header)
-
-        scroller = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=14, margin_bottom=18, margin_start=16, margin_end=16)
+        self.column.set_hexpand(True)
         self.head = Gtk.Box(spacing=12)
-        box.append(self.head)
+        self.column.append(self.head)
         self.list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        box.append(self.list_box)
-        scroller.set_child(box)
-        toolbar.set_content(scroller)
-        self.set_content(toolbar)
+        self.column.append(self.list_box)
+        self.scroller.set_child(self.column)
+        self.set_child(self.scroller)
         self._fill()
 
     # ------------------------------------------------------------------ contenu
@@ -1165,20 +1169,31 @@ class GitPage(Adw.NavigationPage):
         self.provider_holder = Gtk.Box(spacing=6)
         self.holder.append(self.provider_holder)
 
-        body = Gtk.Box(spacing=16)
+        # Barre latérale à largeur fixe (comme le volet FTP) : la colonne de
+        # contenu prend tout le reste, quelle que soit la vue choisie.
+        body = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, hexpand=True, vexpand=True)
+        try:
+            body.set_wide_handle(True)
+            body.set_position(252)
+            body.set_resize_start_child(False)
+            body.set_shrink_start_child(False)
+            body.set_resize_end_child(True)
+        except Exception:  # noqa: BLE001
+            pass
         sidebar_scroller = Gtk.ScrolledWindow(width_request=240)
-        sidebar_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sidebar_scroller.set_hexpand(False)
+        sidebar_scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.sidebar_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=2, margin_bottom=4)
         sidebar_scroller.set_child(self.sidebar_holder)
-        body.append(sidebar_scroller)
-        self.holder.append(body)
+        body.set_start_child(sidebar_scroller)
 
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
         self.count_label = Gtk.Label(xalign=0, css_classes=["dim-label", "caption"])
         right.append(self.count_label)
         self.content_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True)
         right.append(self.content_holder)
-        body.append(right)
+        body.set_end_child(right)
+        self.holder.append(body)
 
     def _render(self) -> None:
         if self.sidebar_holder is None or self.content_holder is None:
@@ -1239,6 +1254,7 @@ class GitPage(Adw.NavigationPage):
                 label=i18n.T("git.category.empty"),
                 xalign=0,
                 wrap=True,
+                max_width_chars=26,
                 css_classes=["dim-label", "caption"],
                 margin_start=6,
                 margin_end=6,
@@ -1530,48 +1546,51 @@ class GitPage(Adw.NavigationPage):
             label.set_ellipsize(Pango.EllipsizeMode.END)
             return label
 
+        head_box.set_hexpand(True)
         head_box.append(_head(i18n.T("git.col.repo"), expand=True))
-        head_box.append(_head(i18n.T("git.col.server"), 88))
-        head_box.append(_head(i18n.T("git.col.category"), 88))
-        head_box.append(_head(i18n.T("git.col.release"), 108))
-        head_box.append(_head(i18n.T("git.col.assets"), 58))
-        head_box.append(_head(i18n.T("git.col.actions"), 118))
+        head_box.append(_head(i18n.T("git.col.server"), 84))
+        head_box.append(_head(i18n.T("git.col.category"), 84))
+        head_box.append(_head(i18n.T("git.col.release"), 100))
+        head_box.append(_head(i18n.T("git.col.assets"), 56))
+        head_box.append(_head(i18n.T("git.col.actions"), 104))
         header.set_child(head_box)
         listbox.append(header)
 
         for repo in repos:
             row = Gtk.ListBoxRow(activatable=False)
-            box = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=6, margin_bottom=6)
+            box = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=6, margin_bottom=6, hexpand=True)
             repo_box = Gtk.Box(spacing=8, hexpand=True)
             repo_box.append(self._repo_icon(repo, small=True))
             repo_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, hexpand=True)
             name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["heading"])
             name.set_ellipsize(Pango.EllipsizeMode.END)
+            name.set_tooltip_text(str(repo.get("name") or ""))
             path = Gtk.Label(label=str(repo.get("path") or ""), xalign=0, css_classes=["dim-label", "caption"])
             path.set_ellipsize(Pango.EllipsizeMode.END)
+            path.set_tooltip_text(str(repo.get("path") or ""))
             repo_text.append(name)
             repo_text.append(path)
             repo_box.append(repo_text)
             box.append(repo_box)
 
             server = self._provider_chip(str(repo.get("provider") or "github"))
-            server.set_size_request(88, -1)
+            server.set_size_request(84, -1)
             server.set_halign(Gtk.Align.START)
             box.append(server)
 
             category = self._category_for(repo)
             if category is not None:
                 chip = self._category_chip(category)
-                chip.set_size_request(88, -1)
+                chip.set_size_request(84, -1)
                 chip.set_halign(Gtk.Align.START)
                 box.append(chip)
             else:
                 none = Gtk.Label(label="—", xalign=0, css_classes=["dim-label", "caption"])
-                none.set_size_request(88, -1)
+                none.set_size_request(84, -1)
                 box.append(none)
 
             release_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            release_box.set_size_request(108, -1)
+            release_box.set_size_request(100, -1)
             if repo.get("fetch_error"):
                 err = Gtk.Label(label=f"⚠ {repo['fetch_error']}", xalign=0, css_classes=["dim-label", "caption", "ps5-git-error"])
                 err.set_ellipsize(Pango.EllipsizeMode.END)
@@ -1597,11 +1616,11 @@ class GitPage(Adw.NavigationPage):
                 xalign=0,
                 css_classes=["dim-label", "caption"],
             )
-            assets.set_size_request(58, -1)
+            assets.set_size_request(56, -1)
             box.append(assets)
 
             actions = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER)
-            actions.set_size_request(118, -1)
+            actions.set_size_request(104, -1)
             actions.append(icon_button("tag-symbolic", i18n.T("git.repo.releases"), lambda r=repo: self._open_releases(r), ["flat"]))
             actions.append(icon_button("document-edit-symbolic", i18n.T("git.repo.edit"), lambda r=repo: self._edit_repo(r), ["flat"]))
             actions.append(self._menu_button(lambda r=repo, a=row: self._repo_menu_items(r, a), i18n.T("ftp.site.more")))
@@ -1611,10 +1630,13 @@ class GitPage(Adw.NavigationPage):
             self._double_click(row, lambda r=repo: self._open_releases(r))
             listbox.append(row)
 
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        listbox.set_hexpand(True)
+        listbox.set_valign(Gtk.Align.START)
+        scroller = Gtk.ScrolledWindow(hexpand=True)
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_child(listbox)
-        wrapper = Gtk.Box()
+        wrapper = Gtk.Box(hexpand=True)
+        wrapper.set_hexpand(True)
         wrapper.append(scroller)
         return wrapper
 
@@ -1804,8 +1826,7 @@ class GitPage(Adw.NavigationPage):
         except GitError as exc:
             self._toast(str(exc))
             return
-        dialog = ReleasesDialog(self.window, self, full)
-        dialog.present()
+        self.window.open_page(RepoReleasesPage(self.window, self, full))
 
     # ------------------------------------------------------------ catégories
     def _manage_categories(self) -> None:

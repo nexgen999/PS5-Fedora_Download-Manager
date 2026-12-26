@@ -6,6 +6,23 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.9 — 26/12/2026
+
+### Corrections Git et confort de lecture
+
+- **Vue tableau (application)** : la barre latérale garde une largeur fixe et
+  le tableau occupe toute la largeur restante. Les colonnes sont ajustées et
+  les textes trop longs sont coupés avec une info-bulle. Le tableau ne se
+  tasse plus dans un coin de la page.
+- **Releases d'un dépôt** : elles s'ouvrent maintenant dans une **page
+  pleine** avec le bouton retour de l'en-tête (comme le journal des versions)
+  au lieu d'une fenêtre. Le bouton Actualiser reste disponible dans
+  l'en-tête.
+- **Double lancement** : après une mise à jour, un lancement en double dans
+  les 12 secondes qui suivent le démarrage est ignoré. La fenêtre ne
+  s'ouvre plus deux fois, même quand une ancienne version relance
+  l'application deux fois.
+
 ## 0.0.8 — 26/12/2026
 
 ### Dépôts Git : nouveau menu dans l'application et la page web
