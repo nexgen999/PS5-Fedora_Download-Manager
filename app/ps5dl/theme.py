@@ -141,6 +141,11 @@ TERMINAL_CSS = """
   border-radius: 9px;
   background-color: alpha(currentColor, 0.05);
 }
+.ps5-git-readme {
+  font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: 0.92em;
+  padding: 4px 2px;
+}
 .ps5-git-asset {
   padding: 6px 8px;
   border-radius: 9px;

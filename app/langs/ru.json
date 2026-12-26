@@ -628,5 +628,10 @@
   "git.repo.detail": "Подробнее",
   "git.repo.clone": "Команда git clone",
   "git.repo.latest_release": "Последний выпуск",
-  "git.release.notes": "Примечания к выпуску"
+  "git.release.notes": "Примечания к выпуску",
+  "git.repo.readme": "README",
+  "git.repo.readme.loading": "Загрузка README…",
+  "git.repo.readme.empty": "README для этого репозитория не найден.",
+  "git.repo.readme.open": "Читать README",
+  "git.repo.readme.fail": "README недоступен: {error}"
 }

@@ -57,6 +57,9 @@ const state = {
     category: "all",
     provider: "all",
     loaded: false,
+    detail: null,
+    readmeOpen: false,
+    readme: {},
   },
   torrentAvailable: true,
 };
@@ -2644,9 +2647,15 @@ function renderGitPanel() {
   if (!state.git.loaded) {
     panel.innerHTML = `<h1>${esc(t("nav.git"))}</h1><p class="sub">${esc(t("git.sub"))}</p>` +
       `<div class="card ftp-empty"><div class="ftp-spinner"></div><p class="sub">${esc(t("common.loading"))}</p></div>`;
-    loadGit().then(() => { if (state.section === "git") renderGitMain(); });
+    loadGit().then(() => { if (state.section === "git") renderGitPanel(); });
     return;
   }
+  if (state.git.detail && gitRepoById(state.git.detail)) {
+    renderGitDetail();
+    return;
+  }
+  state.git.detail = null;
+  state.git.readmeOpen = false;
   renderGitMain();
 }
 
@@ -2697,7 +2706,7 @@ function gitViewsHtml(repos, view) {
       const assets = repo.releases && repo.releases[0] ? (repo.releases[0].assets || []).length : 0;
       return `<tr data-repo="${esc(repo.id)}">` +
         `<td class="git-cell-repo"><div class="git-table-repo">${gitRepoIconHtml(repo, "small")}` +
-        `<div class="git-table-text"><strong title="${esc(repo.name)}">${esc(repo.name)}</strong><small>${esc(repo.path)}</small></div></div></td>` +
+        `<div class="git-table-text"><strong class="git-name-link" data-detail title="${esc(t("git.repo.detail"))}">${esc(repo.name)}</strong><small>${esc(repo.path)}</small></div></div></td>` +
         `<td>${gitProviderBadge(repo.provider)}</td>` +
         `<td>${gitCategoryChip(repo) || `<span class="git-muted">${esc(t("git.repo.category.none"))}</span>`}</td>` +
         `<td>${releaseLine(repo)}</td>` +
@@ -2718,7 +2727,7 @@ function gitViewsHtml(repos, view) {
     return `<div class="git-repos list">` + repos.map((repo) => (
       `<div class="ftp-site-row git-row" data-repo="${esc(repo.id)}" tabindex="0">` +
       `${gitRepoIconHtml(repo, "small")}` +
-      `<div class="ftp-row-main"><strong>${esc(repo.name)} <span class="git-row-path">${esc(repo.path)}</span></strong>` +
+      `<div class="ftp-row-main"><strong><span class="git-name-link" data-detail title="${esc(t("git.repo.detail"))}">${esc(repo.name)}</span> <span class="git-row-path">${esc(repo.path)}</span></strong>` +
       `<small>${esc(repo.description || repo.path)}</small></div>` +
       `<div class="ftp-row-tags">${gitProviderBadge(repo.provider)}${gitCategoryChip(repo)}${repo.latest_tag ? `<span class="chip ftp-tag">🏷️ ${esc(repo.latest_tag)}</span>` : ""}${repo.has_token ? `<span class="chip ftp-tag tls">🔑</span>` : ""}</div>` +
       `<div class="ftp-row-actions">` +
@@ -2734,7 +2743,7 @@ function gitViewsHtml(repos, view) {
     `<button type="button" class="git-pin-btn${repo.pinned ? " active" : ""}" data-pin title="${esc(repo.pinned ? t("git.repo.unpin") : t("git.repo.pin"))}">${repo.pinned ? "★" : "☆"}</button>` +
     `<button type="button" class="ftp-icon-btn ftp-site-more" data-repo-menu title="${esc(t("ftp.site.more"))}">⋯</button>` +
     `<div class="ftp-card-top">${gitRepoIconHtml(repo)}` +
-    `<div class="ftp-card-title"><strong title="${esc(repo.name)}">${esc(repo.name)}</strong>` +
+    `<div class="ftp-card-title"><strong class="git-name-link" data-detail title="${esc(t("git.repo.detail"))}">${esc(repo.name)}</strong>` +
     `<small title="${esc(repo.path)}">${esc(repo.path)}</small></div></div>` +
     `<div class="git-card-desc">${esc(repo.description || "")}</div>` +
     `<div class="ftp-card-tags">${gitProviderBadge(repo.provider)}${gitCategoryChip(repo)}${repo.has_token ? `<span class="chip ftp-tag tls">🔑 ${esc(t("git.token.badge"))}</span>` : ""}${repo.language ? `<span class="chip ftp-tag">${esc(repo.language)}</span>` : ""}` +
@@ -2874,6 +2883,7 @@ function renderGitMain() {
     viewEl.addEventListener("click", (event) => {
       const repo = repoFromEvent(event);
       if (!repo) return;
+      if (event.target.closest("[data-detail]")) { gitOpenDetail(repo.id); return; }
       if (event.target.closest("[data-releases]")) { gitOpenReleases(repo.id); return; }
       if (event.target.closest("[data-edit]")) { gitRepoDialog(repo); return; }
       if (event.target.closest("[data-refresh]")) { gitRefreshRepo(repo, event.target.closest("[data-refresh]")); return; }
@@ -2887,12 +2897,12 @@ function renderGitMain() {
     viewEl.addEventListener("dblclick", (event) => {
       if (event.target.closest("button")) return;
       const repo = repoFromEvent(event);
-      if (repo) gitOpenReleases(repo.id);
+      if (repo) gitOpenDetail(repo.id);
     });
     viewEl.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" || event.target.closest("button")) return;
       const repo = repoFromEvent(event);
-      if (repo) gitOpenReleases(repo.id);
+      if (repo) gitOpenDetail(repo.id);
     });
     viewEl.addEventListener("contextmenu", (event) => {
       const repo = repoFromEvent(event);
@@ -2907,7 +2917,7 @@ function renderGitMain() {
 
 async function gitReloadAndRender() {
   await loadGit();
-  if (state.section === "git") renderGitMain();
+  if (state.section === "git") renderGitPanel();
 }
 
 async function gitRefreshRepo(repo, button) {
@@ -2971,6 +2981,7 @@ function gitDeleteRepo(repo) {
       try {
         await api("/api/git/repos", { method: "POST", body: { action: "delete", id: repo.id } });
         toast(t("git.repo.deleted", { name: repo.name }));
+        if (String(state.git.detail || "") === String(repo.id)) state.git.detail = null;
         await gitReloadAndRender();
       } catch (err) { toast(err.message); }
     }
@@ -3003,6 +3014,7 @@ function gitRepoMenu(repo, x, y) {
       run: () => gitMoveRepo(repo, row.cat.id),
     })));
   gitOpenMenu([
+    { icon: "ℹ️", label: t("git.repo.detail"), run: () => gitOpenDetail(repo.id) },
     { icon: "🚀", label: t("git.repo.releases"), run: () => gitOpenReleases(repo.id) },
     { icon: "⟳", label: t("ftp.refresh"), run: () => gitRefreshRepo(repo) },
     { icon: "🌐", label: t("git.repo.open"), disabled: !repo.url, run: () => window.open(repo.url, "_blank", "noopener") },
@@ -3481,6 +3493,164 @@ function gitBindReleases(holder, repo) {
       { icon: "📋", label: t("git.release.copy"), run: () => gitCopy(asset.url) },
     ], event.clientX, event.clientY);
   };
+}
+
+/* ------------------------------------------------ fiche dépôt (page pleine) */
+
+function gitOpenDetail(repoId) {
+  const repo = gitRepoById(repoId);
+  if (!repo) return;
+  state.git.detail = String(repo.id);
+  state.git.readmeOpen = false;
+  renderGitPanel();
+  gitEnsureReadme(repo.id);
+}
+
+async function gitEnsureReadme(repoId, force) {
+  const key = String(repoId);
+  const current = state.git.readme[key];
+  if (!force && current && (current.loading || current.data || current.error)) return;
+  state.git.readme[key] = { loading: true, data: null, error: "" };
+  if (state.section === "git" && String(state.git.detail || "") === key) renderGitPanel();
+  try {
+    const data = await api("/api/git/readme", { method: "POST", body: { repo_id: repoId } });
+    state.git.readme[key] = {
+      loading: false,
+      data: { name: data.name || "README.md", text: data.text || "", url: data.url || "" },
+      error: "",
+    };
+  } catch (err) {
+    state.git.readme[key] = { loading: false, data: null, error: err.message };
+  }
+  if (state.section === "git" && String(state.git.detail || "") === key) renderGitPanel();
+}
+
+function renderGitReadme(panel, repo) {
+  const key = String(repo.id);
+  const readme = state.git.readme[key] || {};
+  const text = String((readme.data || {}).text || "");
+  let body = "";
+  if (readme.loading || (!readme.data && !readme.error)) {
+    body = `<div class="ftp-spinner"></div><p class="sub">${esc(t("git.repo.readme.loading"))}</p>`;
+  } else if (readme.error) {
+    body = `<p class="git-card-error">${esc(t("git.repo.readme.fail", { error: readme.error }))}</p>` +
+      `<button type="button" class="btn small" data-readme-retry>⟳ ${esc(t("ftp.refresh"))}</button>`;
+  } else if (!text.trim()) {
+    body = `<p class="git-muted">${esc(t("git.repo.readme.empty"))}</p>`;
+  } else {
+    body = `<pre class="git-readme-full">${esc(text)}</pre>`;
+  }
+  panel.innerHTML =
+    `<div class="git-detail">` +
+    `<div class="git-detail-top"><button type="button" class="btn small" data-readme-back>← ${esc(t("common.back"))}</button>` +
+    `<span class="chip">📄 ${esc(t("git.repo.readme"))}</span></div>` +
+    `<div class="card git-detail-head">${gitRepoIconHtml(repo, "small")}` +
+    `<div class="ftp-card-title"><strong>README · ${esc(repo.name)}</strong><small>${esc(repo.path)}</small></div>` +
+    `${gitProviderBadge(repo.provider)}</div>` +
+    `<div class="card git-detail-card">${body}</div>` +
+    `</div>`;
+  panel.querySelector("[data-readme-back]").addEventListener("click", () => {
+    state.git.readmeOpen = false;
+    renderGitPanel();
+  });
+  const retry = panel.querySelector("[data-readme-retry]");
+  if (retry) retry.addEventListener("click", () => gitEnsureReadme(repo.id, true));
+}
+
+function renderGitDetail() {
+  const panel = document.getElementById("panel");
+  if (!panel) return;
+  ftpCloseMenu();
+  gitCloseSubmenus();
+  const repo = gitRepoById(state.git.detail);
+  if (!repo) { state.git.detail = null; renderGitMain(); return; }
+  if (state.git.readmeOpen) { renderGitReadme(panel, repo); return; }
+  const key = String(repo.id);
+  const readme = state.git.readme[key] || {};
+  const releases = repo.releases || [];
+  const latest = releases[0];
+  const dateText = repo.latest_published ? gitDate(repo.latest_published) : "";
+  const metaParts = [];
+  if (dateText) metaParts.push(t("git.release.published", { date: dateText }));
+  if (repo.release_count) metaParts.push(t("git.repo.release_count", { count: Number(repo.release_count) }));
+  const assetCount = latest ? (latest.assets || []).length : 0;
+  if (latest) metaParts.push(t("git.repo.assets", { count: assetCount }));
+
+  let latestHtml = "";
+  if (repo.fetch_error) latestHtml += `<p class="git-card-error">⚠️ ${esc(repo.fetch_error)}</p>`;
+  if (latest) {
+    const tag = latest.tag || repo.latest_tag || "";
+    latestHtml += (tag ? `<span class="git-tag-pill">🏷️ ${esc(tag)}</span> ` : "") +
+      `<strong>${esc(latest.name || tag)}</strong>` +
+      (metaParts.length ? `<div class="git-muted git-detail-meta">${esc(metaParts.join(" · "))}</div>` : "") +
+      (latest.body ? `<pre class="git-detail-notes">${esc(latest.body)}</pre>` : `<p class="git-muted">—</p>`) +
+      `<div class="inline">` +
+      `<button type="button" class="btn small primary" data-detail-all-releases>🚀 ${esc(t("git.repo.releases"))}</button>` +
+      (latest.html_url ? `<a class="btn small" href="${esc(latest.html_url)}" target="_blank" rel="noopener">🌐 ${esc(t("git.release.open"))} ↗</a>` : "") +
+      `</div>`;
+  } else if (!repo.fetch_error) {
+    latestHtml += `<p class="git-muted">${esc(repo.fetched_at ? t("git.repo.no_release") : t("git.repo.not_fetched"))}</p>`;
+  }
+
+  let readmeHtml = "";
+  if (readme.loading || (!readme.data && !readme.error)) {
+    readmeHtml = `<p class="sub">${esc(t("git.repo.readme.loading"))}</p>`;
+  } else if (readme.error) {
+    readmeHtml = `<p class="git-card-error">${esc(t("git.repo.readme.fail", { error: readme.error }))}</p>` +
+      `<button type="button" class="btn small" data-detail-readme-retry>⟳ ${esc(t("ftp.refresh"))}</button>`;
+  } else {
+    const text = String((readme.data || {}).text || "");
+    if (!text.trim()) {
+      readmeHtml = `<p class="git-muted">${esc(t("git.repo.readme.empty"))}</p>`;
+    } else {
+      readmeHtml = `<pre class="git-readme-preview">${esc(text.slice(0, 1800))}${text.length > 1800 ? "\n…" : ""}</pre>` +
+        `<div class="inline"><button type="button" class="btn small primary" data-detail-readme>📄 ${esc(t("git.repo.readme.open"))}</button></div>`;
+    }
+  }
+
+  panel.innerHTML =
+    `<div class="git-detail">` +
+    `<div class="git-detail-top"><button type="button" class="btn small" data-git-back>← ${esc(t("common.back"))}</button></div>` +
+    `<div class="card git-detail-head">${gitRepoIconHtml(repo)}` +
+    `<div class="ftp-card-title"><strong>${esc(repo.name)}</strong><small>${esc(repo.path)}</small></div>` +
+    `<div class="ftp-card-tags">${gitProviderBadge(repo.provider)}${gitCategoryChip(repo)}` +
+    (repo.pinned ? `<span class="chip ftp-tag">⭐</span>` : "") +
+    (repo.has_token ? `<span class="chip ftp-tag tls">🔑 ${esc(t("git.token.badge"))}</span>` : "") +
+    (repo.language ? `<span class="chip ftp-tag">${esc(repo.language)}</span>` : "") +
+    (repo.stars ? `<span class="chip ftp-tag">⭐ ${esc(repo.stars)}</span>` : "") +
+    `</div>` +
+    (repo.url ? `<a class="btn small" href="${esc(repo.url)}" target="_blank" rel="noopener">🌐 ${esc(t("git.repo.open"))} ↗</a>` : "") +
+    `</div>` +
+    `<div class="git-detail-actions">` +
+    `<button type="button" class="btn primary" data-detail-releases>🚀 ${esc(t("git.repo.releases"))}</button>` +
+    `<button type="button" class="btn" data-detail-refresh>⟳ ${esc(t("ftp.refresh"))}</button>` +
+    `<button type="button" class="btn" data-detail-edit>✏️ ${esc(t("git.repo.edit"))}</button>` +
+    `<button type="button" class="btn danger" data-detail-delete>🗑️ ${esc(t("git.repo.delete"))}</button>` +
+    `</div>` +
+    `<div class="card git-detail-card"><h2>${esc(t("git.repo.description"))}</h2>` +
+    (String(repo.description || "").trim() ? `<p class="git-detail-desc">${esc(repo.description)}</p>` : `<p class="git-muted">—</p>`) +
+    `</div>` +
+    `<div class="card git-detail-card"><h2>${esc(t("git.repo.clone"))}</h2>` +
+    `<div class="git-clone-line"><code>git clone ${esc(repo.clone_url || repo.url || "")}</code>` +
+    `<button type="button" class="ftp-icon-btn" data-detail-clone title="${esc(t("git.repo.copy_clone"))}">📋</button></div>` +
+    `</div>` +
+    `<div class="card git-detail-card"><h2>${esc(t("git.repo.latest_release"))}</h2>${latestHtml}</div>` +
+    `<div class="card git-detail-card"><h2>${esc(t("git.repo.readme"))}</h2>${readmeHtml}</div>` +
+    `</div>`;
+
+  const on = (sel, handler) => {
+    const el = panel.querySelector(sel);
+    if (el) el.addEventListener("click", handler);
+  };
+  on("[data-git-back]", () => { state.git.detail = null; state.git.readmeOpen = false; renderGitMain(); });
+  on("[data-detail-releases]", () => gitOpenReleases(repo.id));
+  on("[data-detail-all-releases]", () => gitOpenReleases(repo.id));
+  on("[data-detail-refresh]", (event) => gitRefreshRepo(repo, event.currentTarget));
+  on("[data-detail-edit]", () => gitRepoDialog(repo));
+  on("[data-detail-delete]", () => gitDeleteRepo(repo));
+  on("[data-detail-clone]", () => gitCopy(`git clone ${repo.clone_url || repo.url || ""}`));
+  on("[data-detail-readme]", () => { state.git.readmeOpen = true; renderGitPanel(); });
+  on("[data-detail-readme-retry]", () => gitEnsureReadme(repo.id, true));
 }
 
 function gitOpenReleases(repoId) {

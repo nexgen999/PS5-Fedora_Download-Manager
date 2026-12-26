@@ -628,5 +628,10 @@
   "git.repo.detail": "Dettagli",
   "git.repo.clone": "Comando git clone",
   "git.repo.latest_release": "Ultima release",
-  "git.release.notes": "Note di rilascio"
+  "git.release.notes": "Note di rilascio",
+  "git.repo.readme": "README",
+  "git.repo.readme.loading": "Caricamento del README…",
+  "git.repo.readme.empty": "Nessun README trovato per questo repository.",
+  "git.repo.readme.open": "Leggi il README",
+  "git.repo.readme.fail": "README non disponibile: {error}"
 }

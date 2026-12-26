@@ -896,7 +896,11 @@ class RepoDetailPage(Adw.NavigationPage):
         self.column.append(self.body_holder)
         self.scroller.set_child(self.column)
         self.set_child(self.scroller)
+        self.readme_data: dict | None = None
+        self.readme_error = ""
+        self.readme_loading = True
         self._fill()
+        self._load_readme()
 
     # ------------------------------------------------------------------ contenu
     def _section(self, title: str) -> tuple[Gtk.Box, Gtk.Box]:
@@ -1067,6 +1071,70 @@ class RepoDetailPage(Adw.NavigationPage):
             latest_body.append(more_button)
         self.body_holder.append(latest_card)
 
+        # README du dépôt, lu sans navigateur.
+        readme_card, readme_body = self._section(i18n.T("git.repo.readme"))
+        readme_text = str((self.readme_data or {}).get("text") or "").strip()
+        if self.readme_loading:
+            readme_body.append(Gtk.Label(label=i18n.T("git.repo.readme.loading"), xalign=0, css_classes=["dim-label"]))
+        elif self.readme_error:
+            readme_body.append(
+                Gtk.Label(
+                    label=i18n.T("git.repo.readme.fail", error=self.readme_error),
+                    xalign=0,
+                    wrap=True,
+                    css_classes=["ps5-git-error"],
+                )
+            )
+        elif not readme_text:
+            readme_body.append(Gtk.Label(label=i18n.T("git.repo.readme.empty"), xalign=0, css_classes=["dim-label"]))
+        else:
+            preview = Gtk.Label(
+                label=readme_text,
+                xalign=0,
+                wrap=True,
+                lines=12,
+                ellipsize=Pango.EllipsizeMode.END,
+                css_classes=["dim-label", "caption", "ps5-git-notes"],
+            )
+            readme_body.append(preview)
+            read_button = Gtk.Button(label=i18n.T("git.repo.readme.open"), icon_name="text-x-generic-symbolic")
+            read_button.set_halign(Gtk.Align.START)
+            read_button.connect("clicked", lambda *_: self._open_readme())
+            readme_body.append(read_button)
+        self.body_holder.append(readme_card)
+
+    # ------------------------------------------------------------------ readme
+    def _load_readme(self) -> None:
+        self.readme_loading = True
+        self.readme_error = ""
+        repo_id = self.repo_id
+
+        def worker() -> None:
+            try:
+                data = self.page.manager.readme(repo_id)
+            except GitError as exc:
+                GLib.idle_add(self._readme_done, None, str(exc))
+                return
+            except Exception as exc:  # noqa: BLE001
+                GLib.idle_add(self._readme_done, None, str(exc))
+                return
+            GLib.idle_add(self._readme_done, data, "")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _readme_done(self, data, error: str) -> bool:
+        self.readme_loading = False
+        self.readme_data = data if isinstance(data, dict) else None
+        self.readme_error = str(error or "")
+        self._fill()
+        return False
+
+    def _open_readme(self) -> None:
+        text = str((self.readme_data or {}).get("text") or "").strip()
+        if not text:
+            return
+        self.window.open_page(RepoReadmePage(self.window, self.page, self.repo, self.readme_data or {}))
+
     # ------------------------------------------------------------------ actions
     def _open_releases(self) -> None:
         self.page._open_releases(self.repo)
@@ -1148,6 +1216,69 @@ class RepoDetailPage(Adw.NavigationPage):
             i18n.T("git.repo.delete"),
             remove,
         )
+
+
+class RepoReadmePage(Adw.NavigationPage):
+    """Page pleine : README d'un dépôt, lu depuis le serveur."""
+
+    def __init__(self, window, page, repo: dict, readme: dict) -> None:
+        super().__init__(
+            title=f"README · {str(repo.get('name') or repo.get('path') or '')}",
+            tag="git-readme",
+        )
+        self.window = window
+        self.page = page
+        self.repo = dict(repo)
+        self.readme = dict(readme)
+        self.header_buttons = []
+        if repo.get("url"):
+            self.header_buttons.append(
+                ("web-browser-symbolic", i18n.T("git.repo.open"), lambda u=str(repo.get("url") or ""): open_uri(u))
+            )
+        self.scroller = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.column = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=14,
+            margin_top=16,
+            margin_bottom=24,
+            margin_start=24,
+            margin_end=24,
+        )
+        self.column.set_hexpand(True)
+        head = Gtk.Box(spacing=12)
+        head.append(_repo_icon_widget(page, repo, small=True))
+        text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+        name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["heading"])
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        sub = Gtk.Label(label=str(repo.get("path") or ""), xalign=0, css_classes=["dim-label", "caption"])
+        sub.set_ellipsize(Pango.EllipsizeMode.END)
+        text_box.append(name)
+        text_box.append(sub)
+        head.append(text_box)
+        self.column.append(head)
+        readme_card = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=10,
+            css_classes=["card", "ps5-git-card"],
+        )
+        heading = Gtk.Label(
+            label=str(readme.get("name") or i18n.T("git.repo.readme")),
+            xalign=0,
+            css_classes=["heading"],
+        )
+        readme_card.append(heading)
+        body = Gtk.Label(
+            label=str(readme.get("text") or ""),
+            xalign=0,
+            wrap=True,
+            selectable=True,
+            css_classes=["ps5-git-readme"],
+        )
+        readme_card.append(body)
+        self.column.append(readme_card)
+        self.scroller.set_child(self.column)
+        self.set_child(self.scroller)
 
 
 def _repo_icon_widget(page, repo: dict, small: bool = False) -> Gtk.Label:
@@ -1404,7 +1535,19 @@ class GitPage(Adw.NavigationPage):
 
     def _double_click(self, widget: Gtk.Widget, callback) -> None:
         gesture = Gtk.GestureClick(button=1)
-        gesture.connect("pressed", lambda _g, n_press, _x, _y: callback() if n_press == 2 else None)
+
+        def _on_pressed(gesture, n_press, _x, _y) -> None:
+            if n_press != 2:
+                return
+            # Le clic est consommé, et la page s'ouvre une fois la séquence
+            # de double-clic terminée : sinon la nouvelle page se refermait.
+            try:
+                gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+            except Exception:  # noqa: BLE001
+                pass
+            GLib.idle_add(lambda cb=callback: (cb(), False)[1])
+
+        gesture.connect("pressed", _on_pressed)
         widget.add_controller(gesture)
 
     # ------------------------------------------------------------------ données
@@ -2159,8 +2302,18 @@ class GitPage(Adw.NavigationPage):
         return False
 
     def _open_detail(self, repo: dict) -> None:
+        repo_id = str(repo.get("id") or "")
         try:
-            full = self.manager.repo(str(repo.get("id") or ""))
+            visible = self.window.nav.get_visible_page()
+        except Exception:  # noqa: BLE001
+            visible = None
+        if (
+            getattr(visible, "tag", "") == "git-repo"
+            and str(getattr(visible, "repo_id", "")) == repo_id
+        ):
+            return
+        try:
+            full = self.manager.repo(repo_id)
         except GitError as exc:
             self._toast(str(exc))
             return

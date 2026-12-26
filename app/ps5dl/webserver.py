@@ -38,6 +38,7 @@ Routes JSON (/api/...) :
   POST /api/git/releases    {"repo_id", "refresh"}  (releases + assets)
   POST /api/git/categories  {"action": "save"|"delete", ...}
   POST /api/git/tokens      {"action": "save"|"delete"|"test", ...}
+  POST /api/git/readme      {"repo_id"}  (texte du README, sans navigateur)
   POST /api/git/download    {"repo_id", "tag", "asset"}  (ajoute au gestionnaire)
   POST /api/uninstall
 """
@@ -600,6 +601,12 @@ class Handler(BaseHTTPRequestHandler):
                     return 200, {"ok": True, "token": saved_token, "tokens": manager.tokens()}
                 except git_mod.GitError as exc:
                     raise ValueError(str(exc)) from exc
+            if path == "/api/git/readme" and method == "POST":
+                try:
+                    readme = manager.readme(str(body.get("repo_id") or ""))
+                except git_mod.GitError as exc:
+                    raise ValueError(str(exc)) from exc
+                return 200, {"ok": True, **readme}
             if path == "/api/git/download" and method == "POST":
                 try:
                     spec = manager.asset_spec(

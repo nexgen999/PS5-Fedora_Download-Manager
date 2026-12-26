@@ -628,5 +628,10 @@
   "git.repo.detail": "詳細",
   "git.repo.clone": "git clone コマンド",
   "git.repo.latest_release": "最新リリース",
-  "git.release.notes": "リリースノート"
+  "git.release.notes": "リリースノート",
+  "git.repo.readme": "README",
+  "git.repo.readme.loading": "README を読み込み中…",
+  "git.repo.readme.empty": "このリポジトリに README が見つかりません。",
+  "git.repo.readme.open": "README を読む",
+  "git.repo.readme.fail": "README を取得できません: {error}"
 }

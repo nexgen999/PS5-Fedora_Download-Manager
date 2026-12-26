@@ -184,6 +184,28 @@ def _get_json(url: str, headers: dict[str, str] | None = None, timeout: int = 20
         raise GitError("Réponse JSON invalide du serveur") from exc
 
 
+def _get_text(url: str, headers: dict[str, str] | None = None, timeout: int = 20) -> str:
+    """Texte brut (README) : même gestion d'erreurs que _get_json."""
+    merged = {"User-Agent": USER_AGENT}
+    merged.update(headers or {})
+    request = urllib.request.Request(url, headers=merged)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read(400_000)
+            charset = response.headers.get_content_charset() or "utf-8"
+            return raw.decode(charset, "replace")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise GitError("README introuvable (404)") from exc
+        if exc.code == 401:
+            raise GitError("Jeton invalide ou expiré (401)") from exc
+        if exc.code == 403:
+            raise GitError("Accès refusé (403) : vérifie le jeton et ses droits") from exc
+        raise GitError(f"Erreur du serveur ({exc.code})") from exc
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise GitError(f"Serveur injoignable : {exc}") from exc
+
+
 def _short(text: Any, limit: int) -> str:
     value = str(text or "")
     return value if len(value) <= limit else value[: limit - 1] + "…"
@@ -1045,6 +1067,50 @@ class GitManager:
             "name": str(asset["name"]),
             "headers": headers,
         }
+
+    # ---------------------------------------------------------------- readme
+    def readme(self, repo_id: str) -> dict[str, Any]:
+        """Lit le README du dépôt depuis le serveur (sans navigateur)."""
+        repo = self.repo(repo_id)
+        provider = repo["provider"]
+        base = api_base(provider, repo["host"])
+        headers = self._auth_for(repo)
+        path = repo["path"]
+        quoted = "/".join(urllib.parse.quote(part, safe="") for part in path.split("/"))
+        candidates: list[tuple[str, dict[str, str]]] = []
+        if provider == "github":
+            candidates.append(
+                (
+                    f"{base}/repos/{quoted}/readme",
+                    {**headers, "Accept": "application/vnd.github.raw+json"},
+                )
+            )
+        elif provider == "gitlab":
+            encoded = urllib.parse.quote(path, safe="")
+            for ref in ("main", "master", "HEAD"):
+                candidates.append(
+                    (
+                        f"{base}/projects/{encoded}/repository/files/README.md/raw?ref={ref}",
+                        headers,
+                    )
+                )
+        else:
+            for ref in ("main", "master", "HEAD"):
+                candidates.append((f"{base}/repos/{quoted}/raw/README.md?ref={ref}", headers))
+        last_error = "README introuvable"
+        for url, request_headers in candidates:
+            try:
+                text = _get_text(url, request_headers, self.timeout)
+            except GitError as exc:
+                last_error = str(exc)
+                continue
+            if text.strip():
+                return {
+                    "name": "README.md",
+                    "text": text[:180_000],
+                    "url": str(repo.get("url") or ""),
+                }
+        raise GitError(last_error)
 
     def summary(self) -> dict[str, Any]:
         with self._lock:

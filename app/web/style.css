@@ -1073,3 +1073,101 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
   .git-repos.tiles { grid-template-columns: 1fr; }
   .git-side-more { opacity: 1; }
 }
+
+/* ------------------------------------------------------- fiche dépôt Git */
+.git-name-link {
+  cursor: pointer;
+}
+.git-name-link:hover {
+  text-decoration: underline;
+}
+.git-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 980px;
+}
+.git-detail-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.git-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+}
+.git-detail-head .ftp-card-title {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.git-detail-head .ftp-card-title strong {
+  font-size: 1.2rem;
+}
+.git-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.git-detail-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.git-detail-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.git-detail-desc {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.git-detail-notes,
+.git-readme-preview,
+.git-readme-full {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.12);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.git-readme-preview {
+  max-height: 260px;
+  overflow: hidden;
+  position: relative;
+}
+.git-readme-full {
+  padding: 16px 18px;
+  font-size: 0.92rem;
+}
+.git-clone-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.git-clone-line code {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.16);
+  font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.git-detail-meta {
+  margin: 4px 0 8px;
+}
+@media (max-width: 640px) {
+  .git-detail-actions .btn {
+    flex: 1 1 auto;
+  }
+}

@@ -628,5 +628,10 @@
   "git.repo.detail": "Ayrıntılar",
   "git.repo.clone": "git clone komutu",
   "git.repo.latest_release": "Son sürüm",
-  "git.release.notes": "Sürüm notları"
+  "git.release.notes": "Sürüm notları",
+  "git.repo.readme": "README",
+  "git.repo.readme.loading": "README yükleniyor…",
+  "git.repo.readme.empty": "Bu depo için README bulunamadı.",
+  "git.repo.readme.open": "README oku",
+  "git.repo.readme.fail": "README kullanılamıyor: {error}"
 }

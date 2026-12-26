@@ -628,5 +628,10 @@
   "git.repo.detail": "详情",
   "git.repo.clone": "git clone 命令",
   "git.repo.latest_release": "最新版本",
-  "git.release.notes": "版本说明"
+  "git.release.notes": "版本说明",
+  "git.repo.readme": "README",
+  "git.repo.readme.loading": "正在加载 README…",
+  "git.repo.readme.empty": "此仓库没有 README。",
+  "git.repo.readme.open": "阅读 README",
+  "git.repo.readme.fail": "README 不可用：{error}"
 }
