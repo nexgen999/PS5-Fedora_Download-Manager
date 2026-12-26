@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Lanceur de PS5 Fedora - Download Manager.
+
+Le paquet `ps5dl` vit à côté de ce lanceur. Un lien copié dans
+~/.local/bin doit quand même retrouver l'installation : on essaie donc
+plusieurs dossiers.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+_HERE = Path(__file__).resolve().parent
+_CANDIDATES = [
+    _HERE,
+    Path.home() / ".local" / "share" / "ps5-download-manager",
+    Path("/usr/share/ps5-download-manager"),
+]
+for _candidate in _CANDIDATES:
+    if (_candidate / "ps5dl" / "__init__.py").is_file():
+        sys.path.insert(0, str(_candidate))
+        break
+else:
+    sys.stderr.write("ps5dl introuvable. Réinstalle l'application avec install.sh.\n")
+    raise SystemExit(1)
+
+from ps5dl.boot import main  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,2 +1,174 @@
-# PS5-Fedora_Download-Manager
-PS5-Fedora_Download-Manager
+<p align="center">
+  <img src="app/icons/ps5-download-manager.png" width="120" alt="PS5 Fedora - Download Manager">
+</p>
+
+<h1 align="center">PS5 Fedora - Download Manager</h1>
+
+<p align="center">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.1-blue">
+  <img alt="licence" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-green">
+  <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
+  <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
+  <img alt="Libadwaita" src="https://img.shields.io/badge/Libadwaita-1-613583">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
+  <img alt="RPM" src="https://img.shields.io/badge/RPM-noarch-red">
+  <img alt="AppImage" src="https://img.shields.io/badge/AppImage-x86__64-4A90D9">
+</p>
+
+<p align="center">
+  <a href="README_en.md">English</a> · <a href="docs/fr/guide.md">Documentation complète</a>
+</p>
+
+---
+
+## Présentation
+
+**PS5 Fedora - Download Manager** est le gestionnaire de téléchargements de
+PS5 Fedora pour le bureau Fedora (GTK 4 / Libadwaita). Il repose sur la base
+commune PS5 Fedora : même interface, Accueil à 3 onglets, barre latérale,
+terminal en page pleine, notes de version, mises à jour, 13 langues, contrôle
+web, désinstallation et paquets.
+
+Fonctions propres à l'application :
+
+- **Téléchargements** : ajouter une adresse `http://`, `https://` ou `ftp://`,
+  voir la progression, pause, reprise (HTTP `Range`), annuler, retirer, ouvrir
+  le dossier.
+- **Téléchargements simultanés** : de 1 à 5 fichiers en même temps.
+- **Limite de vitesse** (Ko/s) et **reprise automatique** des téléchargements
+  non terminés au démarrage.
+- **Dossier de destination** modifiable dans les Réglages.
+- **Notifications** de bureau à la fin d'un téléchargement.
+- **Historique** : page dédiée, conservée entre deux lancements.
+
+## Captures d'écran
+
+### Page web de contrôle (captures réelles)
+
+<p align="center">
+  <img src="docs/screenshots/mockup-web.png" width="820" alt="Page web · Tableau de bord">
+</p>
+
+| Réglages | Terminal |
+| --- | --- |
+| ![Réglages](docs/screenshots/mockup-web-reglages.png) | ![Terminal](docs/screenshots/mockup-web-terminal.png) |
+
+| Téléchargements | Actions |
+| --- | --- |
+| ![Téléchargements](docs/screenshots/mockup-web-telechargements.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
+
+| Mises à jour | Connexion |
+| --- | --- |
+| ![Mises à jour](docs/screenshots/mockup-web-updates.png) | ![Connexion](docs/screenshots/mockup-web-connexion.png) |
+
+| Compte | Tablette (820 px) |
+| --- | --- |
+| ![Compte](docs/screenshots/mockup-web-compte.png) | ![Tablette](docs/screenshots/mockup-web-tablette.png) |
+
+| Mode sombre | Arabe (droite à gauche) |
+| --- | --- |
+| ![Mode sombre](docs/screenshots/mockup-web-sombre.png) | ![Arabe](docs/screenshots/mockup-web-rtl.png) |
+
+### Fenêtre GTK de l'application (captures réelles)
+
+<p align="center">
+  <img src="docs/screenshots/mockup-accueil.png" width="820" alt="Accueil">
+</p>
+
+| Téléchargements | Terminal (page pleine) |
+| --- | --- |
+| ![Téléchargements](docs/screenshots/mockup-telechargements.png) | ![Terminal](docs/screenshots/mockup-terminal.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mockup-changelog.png" width="820" alt="Notes de version">
+</p>
+
+Capture d'écran du gestionnaire de téléchargements : voir
+[`docs/fr/guide.md`](docs/fr/guide.md).
+
+## Installation
+
+**Une seule ligne** (Fedora, GTK 4 / Libadwaita) :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nexgen999/PS5-Fedora_Download-Manager/main/install.sh | bash
+```
+
+Puis lance l'application : `ps5-download-manager` (ou depuis le menu :
+**PS5 Fedora - Download Manager**).
+
+- L'installation se fait dans `~/.local`, **sans mot de passe admin**.
+- Les paquets manquants (GTK 4, Libadwaita, PyGObject) sont installés
+  automatiquement (`pkexec` + `dnf`) : rien à chercher.
+- Autres paquets : `ps5-download-manager-<version>.rpm` et
+  `ps5-download-manager-<version>-x86_64.AppImage` dans les releases GitHub.
+- Seuls les fichiers de l'application sont copiés : le code, les langues, les
+  icônes, la page web, la version et la licence. Jamais la documentation.
+
+## Désinstallation
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nexgen999/PS5-Fedora_Download-Manager/main/install.sh | bash -s -- --uninstall
+```
+
+ou dans l'application : **Accueil → Informations → Désinstaller l'application**.
+Les réglages (`~/.config/ps5-download-manager`), l'historique et les
+téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
+
+## Spécificités
+
+- **Titre et icône** de l'app toujours en haut au centre.
+- En haut à droite : **version**, **bouton de mise à jour**, **icône terminal**.
+- **Barre latérale** avec « Accueil » en premier, puis **Téléchargements** et
+  **Historique**.
+- **Accueil à 3 onglets** : Informations, Mises à jour, Réglages.
+- **Terminal en page pleine**, **notes de version en plein écran**, **barre de
+  progression** toujours disponible.
+- **13 langues** : anglais (principal), français, espagnol, allemand, italien,
+  portugais du Brésil, espagnol d'Argentine, russe, chinois simplifié, japonais,
+  arabe, turc, arabe du Maroc. Popup bilingue au premier lancement seulement.
+- **Mise à jour automatique** depuis GitHub Releases (repli sur `version.txt`).
+- **Contrôle web** sur le réseau local, port **8787** par défaut (style
+  Synology / macOS, utilisable sur tablette) : réglages, actions,
+  téléchargements, terminal, mises à jour, compte facultatif.
+- **Désinstallation** dans l'application, avec confirmation.
+
+## Prérequis
+
+- Fedora 41 ou plus récent (bureau GNOME / GTK 4).
+- Python 3.10+, PyGObject, GTK 4, Libadwaita (installés automatiquement).
+- `xdg-utils` pour ouvrir les dossiers et les liens.
+
+## Tableau des ports web
+
+| App | Port par défaut |
+| --- | --- |
+| Base / app témoin | 8780 |
+| System Manager | 8781 |
+| Gaming Center | 8782 |
+| Waydroid Assistant | 8783 |
+| Desktop Themer | 8784 |
+| Web-Server-Manager | 8785 |
+| First-Run Assistant | 8786 |
+| **Download Manager** | **8787** |
+
+## Structure du projet
+
+```text
+app/                 lanceur, code (ps5dl), langues, icônes, page web
+install.sh           installation / désinstallation en une ligne
+packaging/           RPM (spec), AppImage légère, archive
+docs/fr, docs/en     documentation complète (français, anglais)
+docs/mockup/         générateur de mockups (mockup.py) et manifeste (mockups.json)
+docs/screenshots/    captures d'écran
+tools/               icône (make_icon.py), langues (translate.py)
+.github/workflows/   release.yml (archive, RPM, AppImage, release, badge)
+CHANGELOG.md         notes de version (français)
+CHANGELOG_en.md      notes de version (anglais)
+```
+
+## Licence
+
+GPL-3.0-or-later. Voir [LICENSE](LICENSE).
+Chacun peut forker et modifier l'application. Un projet redistribué reste
+libre et ouvert, et son code source reste public.
