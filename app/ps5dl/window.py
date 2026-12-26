@@ -195,6 +195,15 @@ class MainWindow(Adw.ApplicationWindow):
         if row is None:
             return
         tag = str(getattr(row, "tag", "home"))
+        # Une page poussée (fiche, releases, README…) peut faire passer le
+        # focus sur la barre latérale : GtkListBox sélectionne alors la ligne
+        # courante et « row-selected » écraserait la pile de navigation.
+        try:
+            depth = int(self.nav.get_navigation_stack().get_n_items())
+        except Exception:  # noqa: BLE001
+            depth = 1
+        if depth > 1 and tag == self._current_tag:
+            return
         self.show_page(tag)
 
     def show_page(self, tag: str) -> None:

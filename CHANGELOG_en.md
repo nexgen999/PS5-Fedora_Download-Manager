@@ -6,6 +6,16 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.19 — 2026-12-26
+
+### Navigation: "View README" no longer goes back
+
+- A real click on **View README** opened the page and then returned to the
+  list. Moving focus to the sidebar selected the "Git repositories" row and
+  `row-selected` replaced the whole navigation stack.
+- The pushed page now stays open; other pushed pages (releases, changelog,
+  terminal) are protected too.
+
 ## 0.0.18 — 2026-12-26
 
 ### Markdown rendering (GTK app)

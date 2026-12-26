@@ -6,6 +6,16 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.19 — 26/12/2026
+
+### Navigation : « Voir le README » ne revient plus en arrière
+
+- Un clic réel sur **Voir le README** ouvrait la page puis revenait à la
+  liste. Le passage du focus vers la barre latérale sélectionnait la ligne
+  « Dépôts Git » et `row-selected` remplaçait toute la pile de navigation.
+- La page poussée reste maintenant ouverte ; les autres pages poussées
+  (releases, notes de version, terminal) sont protégées aussi.
+
 ## 0.0.18 — 26/12/2026
 
 ### Rendu Markdown (application GTK)
