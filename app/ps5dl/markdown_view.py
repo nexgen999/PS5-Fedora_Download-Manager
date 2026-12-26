@@ -25,7 +25,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 from . import net, paths  # noqa: E402
 
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
-MAX_IMAGE_WIDTH = 760
+MAX_IMAGE_WIDTH = 900
 ROW_MAX_WIDTH = 840
 _IMAGE_CACHE: dict[str, str] = {}
 _IMAGE_LOCK = threading.Lock()
@@ -64,14 +64,26 @@ def _inline(source: str, ctx: dict) -> tuple[str, list[dict]]:
         stash.append(fragment)
         return f"\x00{len(stash) - 1}\x00"
 
-    def add_image(alt: str, src: str, link: str = "") -> None:
-        images.append(
-            {
-                "alt": html_mod.unescape(alt or ""),
-                "url": _resolve(src, ctx.get("raw_base", ""), ctx.get("page_url", "")),
-                "link": _resolve(link, ctx.get("web_base", ""), ctx.get("page_url", "")) if link else "",
-            }
+    def add_image(alt: str, src: str, link: str = "", width: int | None = None, height: int | None = None) -> None:
+        item = {
+            "alt": html_mod.unescape(alt or ""),
+            "url": _resolve(src, ctx.get("raw_base", ""), ctx.get("page_url", "")),
+            "link": _resolve(link, ctx.get("web_base", ""), ctx.get("page_url", "")) if link else "",
+        }
+        if width:
+            item["width"] = int(width)
+        if height:
+            item["height"] = int(height)
+        images.append(item)
+
+    def dim(tag: str, name: str) -> int | None:
+        m = re.search(rf"\b{name}\s*=\s*[\"'](\d+)(?:px)?[\"']", tag, re.I) or re.search(
+            rf"\b{name}\s*=\s*(\d+)(?=[\s>/])", tag, re.I
         )
+        if not m:
+            return None
+        value = int(m.group(1))
+        return value if 0 < value <= 4000 else None
 
     # Les retours à la ligne du Markdown sont des espaces (sauf <br>).
     s = str(source or "").replace("\r", "").replace("\n", " ")
@@ -98,7 +110,7 @@ def _inline(source: str, ctx: dict) -> tuple[str, list[dict]]:
         if not src:
             return ""
         alt = re.search(r"\balt\s*=\s*[\"']([^\"']*)[\"']", tag, re.I)
-        add_image(alt.group(1) if alt else "", src.group(1), m.group(1))
+        add_image(alt.group(1) if alt else "", src.group(1), m.group(1), dim(tag, "width"), dim(tag, "height"))
         return keep("")
 
     s = re.sub(
@@ -123,7 +135,7 @@ def _inline(source: str, ctx: dict) -> tuple[str, list[dict]]:
         if not src:
             return ""
         alt = re.search(r"\balt\s*=\s*[\"']([^\"']*)[\"']", tag, re.I)
-        add_image(alt.group(1) if alt else "", src.group(1), "")
+        add_image(alt.group(1) if alt else "", src.group(1), "", dim(tag, "width"), dim(tag, "height"))
         return keep("")
 
     s = re.sub(r"<img\b[^>]*>", html_img, s, flags=re.I)
@@ -180,7 +192,17 @@ def _inline(source: str, ctx: dict) -> tuple[str, list[dict]]:
     s = html_mod.unescape(s)
     # emphase Markdown sur le texte échappé
     s = _emphasis(_esc(s))
-    restored = re.sub(r"\x00(\d+)\x00", lambda m: stash[int(m.group(1))] if int(m.group(1)) < len(stash) else "", s)
+    # Restauration en boucle : un lien peut contenir du code (lui-même stocké).
+    restored = s
+    for _round in range(12):
+        updated = re.sub(
+            r"\x00(\d+)\x00",
+            lambda m: stash[int(m.group(1))] if int(m.group(1)) < len(stash) else "",
+            restored,
+        )
+        if updated == restored:
+            break
+        restored = updated
     # ancres vides (image seule dans un lien) : inutiles pour Pango
     restored = re.sub(r'<a href="[^"]*"></a>', "", restored)
     return restored, images
@@ -423,13 +445,65 @@ def _image_item(img: dict, ctx: dict) -> tuple[Gtk.Widget, int | None]:
             _IMAGE_CACHE[url] = known
     if not known:
         return placeholder(f"🖼 {alt} (image non chargée)"), None
+    if known.lower().endswith(".svg"):
+        # Gtk.Picture dessine mal le texte des textures SVG (texte décalé/coupé
+        # avec le rendu cairo). On rasterise le SVG une fois en PNG de même taille.
+        png = known[:-4] + ".png"
+        try:
+            src = Path(known)
+            dst = Path(png)
+            if not dst.is_file() or dst.stat().st_size == 0 or dst.stat().st_mtime < src.stat().st_mtime:
+                Gdk.Texture.new_from_filename(known).save_to_png(png)
+            if dst.is_file() and dst.stat().st_size > 0:
+                known = png
+        except Exception:  # noqa: BLE001
+            pass
     size = _texture_size(known)
     if not size:
         return placeholder(f"🖼 {alt} (image non chargée)"), None
-    width, height = size
-    if width > MAX_IMAGE_WIDTH:
-        height = max(1, round(height * MAX_IMAGE_WIDTH / width))
-        width = MAX_IMAGE_WIDTH
+    nat_w, nat_h = size
+    width, height = nat_w, nat_h
+    req_w = img.get("width")
+    req_h = img.get("height")
+    limit = MAX_IMAGE_WIDTH
+    ctx_max = int(ctx.get("image_max_width") or 0)
+    if ctx_max > 0:
+        limit = min(limit, ctx_max)
+    if req_w and req_h:
+        width = min(int(req_w), limit)
+        height = max(1, round(nat_h * width / nat_w))
+        if height > int(req_h):
+            height = int(req_h)
+            width = max(1, round(nat_w * height / nat_h))
+    elif req_w:
+        width = min(int(req_w), limit)
+        height = max(1, round(nat_h * width / nat_w))
+    elif req_h:
+        height = int(req_h)
+        width = max(1, round(nat_w * height / nat_h))
+        if width > limit:
+            width = limit
+            height = max(1, round(nat_h * width / nat_w))
+    elif width > limit:
+        height = max(1, round(nat_h * limit / nat_w))
+        width = limit
+    if (width, height) != (nat_w, nat_h):
+        # Réduit l'image à la taille demandée pour que la grille ne soit pas
+        # élargie par la taille naturelle (grandes captures, icônes).
+        try:
+            resized = Path(known).with_name(f"{Path(known).stem}-{width}x{height}.png")
+            if not resized.is_file() or resized.stat().st_size == 0:
+                import gi as _gi
+
+                _gi.require_version("GdkPixbuf", "2.0")
+                from gi.repository import GdkPixbuf  # noqa: PLC0415
+
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(known, width, height, True)
+                pix.savev(str(resized), "png", [], [])
+            if resized.is_file() and resized.stat().st_size > 0:
+                known = str(resized)
+        except Exception:  # noqa: BLE001
+            pass
     try:
         pic = Gtk.Picture.new_for_filename(known)
         pic.set_content_fit(Gtk.ContentFit.CONTAIN)
@@ -477,6 +551,7 @@ def _make_label(markup: str, ctx: dict, css: tuple[str, ...] = (), center: bool 
     label = Gtk.Label(label=markup, use_markup=True, xalign=0, wrap=True)
     label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
     label.set_selectable(True)
+    label.set_focusable(False)
     label.set_hexpand(True)
     label.set_halign(Gtk.Align.FILL)
     label.set_justify(Gtk.Justification.CENTER if center else Gtk.Justification.LEFT)
@@ -577,10 +652,24 @@ def _block_widgets(block: tuple, ctx: dict) -> list[Gtk.Widget]:
         for row_idx, row in enumerate(rows, start=1):
             for col in range(len(headers)):
                 raw = row[col] if col < len(row) else ""
-                markup, _images = _inline(raw, ctx)
-                cell = _make_label(markup, ctx, css=("md-td",))
-                cell.set_hexpand(True)
-                grid.attach(cell, col, row_idx, 1, 1)
+                has_img = "![" in raw or "<img" in raw.lower()
+                cell_ctx = dict(ctx, image_max_width=500) if has_img else ctx
+                markup, images = _inline(raw, cell_ctx)
+                if images:
+                    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                    holder.set_hexpand(True)
+                    holder.add_css_class("md-td")
+                    holder.append(_images_box(images, cell_ctx, False))
+                    visible = re.sub(r"<[^>]+>", "", markup).replace("\x00", "").replace("\xa0", " ").strip()
+                    if visible:
+                        lbl = _make_label(markup.strip(), ctx, css=("md-td",))
+                        lbl.set_hexpand(True)
+                        holder.append(lbl)
+                    grid.attach(holder, col, row_idx, 1, 1)
+                else:
+                    cell = _make_label(markup, ctx, css=("md-td",))
+                    cell.set_hexpand(True)
+                    grid.attach(cell, col, row_idx, 1, 1)
         grid.set_hexpand(True)
         grid.set_halign(Gtk.Align.FILL)
         grid.add_css_class("md-table-wrap")

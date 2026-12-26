@@ -6,6 +6,22 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.18 — 2026-12-26
+
+### Markdown rendering (GTK app)
+
+- **SVG badges and images**: SVG files are rasterized to PNG before
+  display. Badge text is no longer shifted or clipped.
+- **Images in tables**: README table screenshots now show (500 px
+  thumbnails). HTML `width` / `height` attributes are honored (120 px
+  icon, 820 px web screenshot).
+- **Automatic selection**: the first paragraph is no longer highlighted
+  on open.
+- **Links with inline code**: looping fragment restoration removes the
+  invalid Pango markup (cut text or empty block).
+- Full README checked in real GTK 4 (kstuff-ng and this repository) down
+  to the last section.
+
 ## 0.0.17 — 2026-12-26
 
 ### Repository details page (app)

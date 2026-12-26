@@ -3567,7 +3567,13 @@ function mdInline(source, ctx) {
     .replace(/&hellip;/gi, "…").replace(/&copy;/gi, "©").replace(/&times;/gi, "×");
   // échappement puis emphase Markdown
   s = mdEmph(mdEscape(s));
-  return s.replace(/\u0000(\d+)\u0000/g, (_m, idx) => stash[Number(idx)] || "");
+  let restored = s;
+  for (let round = 0; round < 12; round += 1) {
+    const next = restored.replace(/\u0000(\d+)\u0000/g, (_m, idx) => stash[Number(idx)] || "");
+    if (next === restored) break;
+    restored = next;
+  }
+  return restored;
 }
 
 function mdRender(source, options) {

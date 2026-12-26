@@ -6,6 +6,22 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.18 — 26/12/2026
+
+### Rendu Markdown (application GTK)
+
+- **Badges et images SVG** : le SVG est rasterisé en PNG avant affichage.
+  Le texte des badges n'est plus décalé ni coupé.
+- **Images dans les tableaux** : les captures des tableaux du README
+  s'affichent (vignettes 500 px). Les attributs HTML `width` / `height`
+  sont respectés (icône 120 px, capture web 820 px).
+- **Sélection automatique** : le premier paragraphe n'est plus surligné
+  à l'ouverture.
+- **Liens avec code en ligne** : la restauration en boucle des fragments
+  supprime le balisage Pango invalide (texte coupé ou bloc vide).
+- README complet vérifié en GTK 4 réel (kstuff-ng et ce dépôt) jusqu'à
+  la dernière section.
+
 ## 0.0.17 — 26/12/2026
 
 ### Fiche dépôt en page pleine (application)
