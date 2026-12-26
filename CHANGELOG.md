@@ -6,6 +6,20 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.12 — 26/12/2026
+
+### Notes de version : le vrai changelog après mise à jour
+
+- **Cause** : lors d'une mise à jour d'une installation utilisateur, les
+  notes de version étaient cherchées dans `app/` de l'archive, alors
+  qu'elles sont à sa racine. Le fichier installé restait celui de la
+  première installation, d'où un ancien changelog affiché.
+- **Correction** : l'archive contient maintenant `CHANGELOG.md`,
+  `CHANGELOG_en.md` et `LICENSE` aussi dans `app/`. Les versions déjà
+  installées (dont la 0.0.11) les copient donc au moment de la mise à jour
+  vers la 0.0.12.
+- Le code de mise à jour cherche aussi ces fichiers à la racine de l'archive.
+
 ## 0.0.11 — 26/12/2026
 
 ### Dépôts Git : interface plus aérée et plus lisible

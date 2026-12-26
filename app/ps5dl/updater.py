@@ -271,7 +271,11 @@ def install(info: UpdateInfo, log: Log | None = None, progress: Progress | None 
                 shutil.rmtree(destination)
             shutil.copytree(source, destination)
         for name in _UPDATE_FILES:
+            # Les notes de version et la licence sont à la racine de
+            # l'archive, à côté de app/ ; le code et les langues sont dans app/.
             source = app_source / name
+            if not source.is_file():
+                source = app_source.parent / name
             if source.is_file():
                 shutil.copy2(source, target / name)
         launcher = target / paths.APP_SLUG

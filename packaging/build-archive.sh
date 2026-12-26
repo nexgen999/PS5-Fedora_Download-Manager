@@ -16,7 +16,10 @@ install -m 0755 "$ROOT/install.sh" "$STAGE/install.sh"
 cp -a "$ROOT/app/." "$STAGE/app/"
 for name in CHANGELOG.md CHANGELOG_en.md LICENSE; do
     if [ -f "$ROOT/$name" ]; then
+        # À la racine (installation) et dans app/ (mise à jour des versions
+        # déjà installées, dont l'ancien code lit les fichiers dans app/).
         install -m 0644 "$ROOT/$name" "$STAGE/$name"
+        install -m 0644 "$ROOT/$name" "$STAGE/app/$name"
     fi
 done
 find "$STAGE" -name "__pycache__" -type d -prune -exec rm -rf {} + 2>/dev/null || true

@@ -6,6 +6,19 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.12 — 2026-12-26
+
+### Release notes: the real changelog after an update
+
+- **Cause**: during an update of a user install, the release notes were
+  looked up in `app/` inside the archive, but they sit at its root. The
+  installed file stayed at the one from the first install, so an old
+  changelog was shown.
+- **Fix**: the archive now also contains `CHANGELOG.md`, `CHANGELOG_en.md`
+  and `LICENSE` inside `app/`. Already installed versions (including 0.0.11)
+  therefore copy them when updating to 0.0.12.
+- The update code also looks for these files at the archive root.
+
 ## 0.0.11 — 2026-12-26
 
 ### Git repositories: airier and clearer interface
