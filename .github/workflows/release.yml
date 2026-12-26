@@ -28,6 +28,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Git fiable dans le conteneur
+        run: git config --global --add safe.directory "*"
+
       - name: Lire la version
         id: version
         run: |
