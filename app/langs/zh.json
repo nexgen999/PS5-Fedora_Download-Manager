@@ -624,5 +624,9 @@
   "git.token.badge": "令牌",
   "git.token.provider": "服务器",
   "git.repo.provider.auto": "自动检测",
-  "git.repo.release_count": "{count} 个 release"
+  "git.repo.release_count": "{count} 个 release",
+  "git.repo.detail": "详情",
+  "git.repo.clone": "git clone 命令",
+  "git.repo.latest_release": "最新版本",
+  "git.release.notes": "版本说明"
 }

@@ -624,5 +624,9 @@
   "git.token.badge": "Token",
   "git.token.provider": "Server",
   "git.repo.provider.auto": "Automatische Erkennung",
-  "git.repo.release_count": "{count} Release(s)"
+  "git.repo.release_count": "{count} Release(s)",
+  "git.repo.detail": "Details",
+  "git.repo.clone": "git-clone-Befehl",
+  "git.repo.latest_release": "Neueste Version",
+  "git.release.notes": "Versionshinweise"
 }

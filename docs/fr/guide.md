@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.12**.
+Version de l'application : **0.0.13**.
 
 ## 1. Présentation
 
@@ -52,7 +52,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.12-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.13-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -85,7 +85,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.12`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.13`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -377,6 +377,10 @@ l'hôte pour un serveur inconnu.
   Actualiser, Ouvrir sur le serveur, Copier le lien, Copier la commande
   `git clone`, Ajouter / retirer des favoris, **Déplacer vers** (sous-menu des
   catégories), Modifier, Dupliquer, Supprimer (après confirmation).
+- **Fiche dépôt** (double-clic sur un dépôt ou « Détails » dans le menu) :
+  page pleine avec bouton retour, description complète, commande
+  `git clone` avec bouton copier, notes de la dernière release et boutons
+  Releases, Actualiser, Modifier et Supprimer.
 - **Releases et assets** : la fenêtre des releases montre le tag, le nom, la
   date, le badge « Dernière », « Pré-version », les notes et la liste des
   assets (taille, nombre de téléchargements). **Télécharger** ajoute l'asset

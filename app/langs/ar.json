@@ -624,5 +624,9 @@
   "git.token.badge": "رمز",
   "git.token.provider": "الخادم",
   "git.repo.provider.auto": "كشف تلقائي",
-  "git.repo.release_count": "{count} إصدار"
+  "git.repo.release_count": "{count} إصدار",
+  "git.repo.detail": "التفاصيل",
+  "git.repo.clone": "أمر git clone",
+  "git.repo.latest_release": "أحدث إصدار",
+  "git.release.notes": "ملاحظات الإصدار"
 }

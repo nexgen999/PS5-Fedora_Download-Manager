@@ -6,6 +6,20 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.13 — 2026-12-26
+
+### Repository details page (app)
+
+- **Double-click** a repository or **Details** in the ⋯ menu / right-click:
+  the details open in a full page, with the header back button like the
+  releases.
+- Content: icon, name, path, server / category / language chips, **full
+  description**, **`git clone` command** with copy button, **latest release
+  notes** (tag, name, date, release and asset counts) and access to all
+  releases.
+- Buttons: **Releases**, **Refresh**, **Edit**, **Delete** (after
+  confirmation, then back to the list) and Open on the server.
+
 ## 0.0.12 — 2026-12-26
 
 ### Release notes: the real changelog after an update

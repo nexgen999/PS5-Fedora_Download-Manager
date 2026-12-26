@@ -624,5 +624,9 @@
   "git.token.badge": "belirteç",
   "git.token.provider": "Sunucu",
   "git.repo.provider.auto": "Otomatik algılama",
-  "git.repo.release_count": "{count} sürüm"
+  "git.repo.release_count": "{count} sürüm",
+  "git.repo.detail": "Ayrıntılar",
+  "git.repo.clone": "git clone komutu",
+  "git.repo.latest_release": "Son sürüm",
+  "git.release.notes": "Sürüm notları"
 }

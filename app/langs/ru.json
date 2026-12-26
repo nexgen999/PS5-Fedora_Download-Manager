@@ -624,5 +624,9 @@
   "git.token.badge": "токен",
   "git.token.provider": "Сервер",
   "git.repo.provider.auto": "Автоопределение",
-  "git.repo.release_count": "Релизов: {count}"
+  "git.repo.release_count": "Релизов: {count}",
+  "git.repo.detail": "Подробнее",
+  "git.repo.clone": "Команда git clone",
+  "git.repo.latest_release": "Последний выпуск",
+  "git.release.notes": "Примечания к выпуску"
 }

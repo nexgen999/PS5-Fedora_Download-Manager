@@ -682,6 +682,10 @@ class RepoReleasesPage(Adw.NavigationPage):
     def _fill_head(self) -> None:
         _clear(self.head)
         repo = self.repo
+        try:
+            self.set_title(str(repo.get("name") or repo.get("path") or ""))
+        except Exception:  # noqa: BLE001
+            pass
         self.head.append(_repo_icon_widget(self.page, repo))
         text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
         name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["title-3"])
@@ -857,6 +861,293 @@ class RepoReleasesPage(Adw.NavigationPage):
             GLib.idle_add(self.page._toast, i18n.T("git.release.downloaded", name=spec["name"]))
 
         threading.Thread(target=worker, daemon=True).start()
+
+
+class RepoDetailPage(Adw.NavigationPage):
+    """Page pleine : fiche d'un dépôt (description, git clone, dernière release).
+
+    S'ouvre comme les releases, avec le bouton retour de l'en-tête.
+    """
+
+    def __init__(self, window, page, repo: dict) -> None:
+        name = str(repo.get("name") or repo.get("path") or "")
+        super().__init__(title=name, tag="git-repo")
+        self.window = window
+        self.page = page
+        self.repo = dict(repo)
+        self.repo_id = str(repo.get("id") or "")
+        self.header_buttons = [
+            ("view-refresh-symbolic", i18n.T("ftp.refresh"), self._refresh),
+        ]
+        self.scroller = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        self.scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.column = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=16,
+            margin_top=16,
+            margin_bottom=24,
+            margin_start=24,
+            margin_end=24,
+        )
+        self.column.set_hexpand(True)
+        self.head = Gtk.Box(spacing=14)
+        self.column.append(self.head)
+        self.body_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.column.append(self.body_holder)
+        self.scroller.set_child(self.column)
+        self.set_child(self.scroller)
+        self._fill()
+
+    # ------------------------------------------------------------------ contenu
+    def _section(self, title: str) -> tuple[Gtk.Box, Gtk.Box]:
+        card = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=10,
+            css_classes=["card", "ps5-git-card"],
+        )
+        heading = Gtk.Label(label=title, xalign=0, css_classes=["heading"])
+        card.append(heading)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card.append(body)
+        return card, body
+
+    def _fill_head(self) -> None:
+        _clear(self.head)
+        repo = self.repo
+        try:
+            self.set_title(str(repo.get("name") or repo.get("path") or ""))
+        except Exception:  # noqa: BLE001
+            pass
+        self.head.append(_repo_icon_widget(self.page, repo))
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True, valign=Gtk.Align.CENTER)
+        name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["title-3"])
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        sub = Gtk.Label(
+            label=str(repo.get("path") or repo.get("host") or ""),
+            xalign=0,
+            css_classes=["dim-label", "caption"],
+        )
+        sub.set_ellipsize(Pango.EllipsizeMode.END)
+        text.append(name)
+        text.append(sub)
+        text.append(self.page._tags_box(repo))
+        self.head.append(text)
+        if repo.get("url"):
+            open_button = Gtk.Button(label=i18n.T("git.repo.open"), icon_name="web-browser-symbolic")
+            open_button.set_valign(Gtk.Align.CENTER)
+            open_button.connect("clicked", lambda *_: open_uri(str(repo.get("url") or "")))
+            self.head.append(open_button)
+
+    def _fill(self) -> None:
+        _clear(self.body_holder)
+        self._fill_head()
+        repo = self.repo
+
+        # Boutons d'action : releases, actualiser, modifier, supprimer.
+        actions = Gtk.Box(spacing=8)
+        releases_button = Gtk.Button(label=i18n.T("git.repo.releases"), icon_name="tag-symbolic")
+        releases_button.add_css_class("suggested-action")
+        releases_button.connect("clicked", lambda *_: self._open_releases())
+        actions.append(releases_button)
+        refresh_button = Gtk.Button(label=i18n.T("ftp.refresh"), icon_name="view-refresh-symbolic")
+        refresh_button.connect("clicked", lambda *_: self._refresh())
+        actions.append(refresh_button)
+        edit_button = Gtk.Button(label=i18n.T("git.repo.edit"), icon_name="document-edit-symbolic")
+        edit_button.connect("clicked", lambda *_: self._edit())
+        actions.append(edit_button)
+        delete_button = Gtk.Button(label=i18n.T("git.repo.delete"), icon_name="user-trash-symbolic")
+        delete_button.add_css_class("destructive-action")
+        delete_button.connect("clicked", lambda *_: self._delete())
+        actions.append(delete_button)
+        self.body_holder.append(actions)
+
+        # Description complète.
+        desc_text = str(repo.get("description") or "").strip()
+        desc_card, desc_body = self._section(i18n.T("git.repo.description"))
+        if desc_text:
+            desc = Gtk.Label(label=desc_text, xalign=0, wrap=True, selectable=True, css_classes=["ps5-git-notes"])
+        else:
+            desc = Gtk.Label(label="—", xalign=0, css_classes=["dim-label"])
+        desc_body.append(desc)
+        self.body_holder.append(desc_card)
+
+        # Commande git clone.
+        url = str(repo.get("url") or "")
+        clone_card, clone_body = self._section(i18n.T("git.repo.clone"))
+        if url:
+            clone_row = Gtk.Box(spacing=8)
+            command = Gtk.Label(
+                label=f"git clone {url}",
+                xalign=0,
+                hexpand=True,
+                selectable=True,
+                css_classes=["caption", "ps5-ftp-mode"],
+            )
+            command.set_ellipsize(Pango.EllipsizeMode.END)
+            command.set_tooltip_text(f"git clone {url}")
+            clone_row.append(command)
+            clone_row.append(
+                icon_button(
+                    "edit-copy-symbolic",
+                    i18n.T("git.repo.copy_clone"),
+                    lambda u=url: self.page._copy(f"git clone {u}"),
+                    ["flat"],
+                )
+            )
+            clone_body.append(clone_row)
+        else:
+            clone_body.append(Gtk.Label(label="—", xalign=0, css_classes=["dim-label"]))
+        self.body_holder.append(clone_card)
+
+        # Dernière release et ses notes.
+        latest_card, latest_body = self._section(i18n.T("git.repo.latest_release"))
+        if repo.get("fetch_error"):
+            latest_body.append(
+                Gtk.Label(
+                    label=f"⚠ {repo['fetch_error']}",
+                    xalign=0,
+                    wrap=True,
+                    selectable=True,
+                    css_classes=["ps5-git-error"],
+                )
+            )
+        releases = repo.get("releases") or []
+        if not releases:
+            empty_text = i18n.T("git.release.empty") if repo.get("fetched_at") else i18n.T("git.repo.not_fetched")
+            latest_body.append(Gtk.Label(label=empty_text, xalign=0, css_classes=["dim-label"]))
+        else:
+            release = releases[0]
+            tag = str(release.get("tag") or repo.get("latest_tag") or "")
+            top = Gtk.Box(spacing=10)
+            if tag:
+                top.append(Gtk.Label(label=tag, valign=Gtk.Align.START, css_classes=["caption", "ps5-git-tag"]))
+            title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+            title = Gtk.Label(label=str(release.get("name") or tag), xalign=0, wrap=True, css_classes=["heading"])
+            title_box.append(title)
+            meta_parts = []
+            date_text = _date(release.get("published"))
+            if date_text:
+                meta_parts.append(i18n.T("git.release.published", date=date_text))
+            if release.get("prerelease"):
+                meta_parts.append(i18n.T("git.release.prerelease"))
+            count = int(repo.get("release_count") or 0)
+            if count:
+                meta_parts.append(i18n.T("git.repo.release_count", count=count))
+            assets = release.get("assets") or []
+            if assets:
+                meta_parts.append(i18n.T("git.repo.assets", count=len(assets)))
+            if meta_parts:
+                title_box.append(Gtk.Label(label=" · ".join(meta_parts), xalign=0, css_classes=["dim-label", "caption"]))
+            top.append(title_box)
+            if release.get("html_url"):
+                top.append(
+                    icon_button(
+                        "web-browser-symbolic",
+                        i18n.T("git.release.open"),
+                        lambda u=str(release.get("html_url") or ""): open_uri(u),
+                        ["flat"],
+                    )
+                )
+            latest_body.append(top)
+            notes_text = str(release.get("body") or "").strip()
+            if notes_text:
+                notes = Gtk.Label(
+                    label=notes_text,
+                    xalign=0,
+                    wrap=True,
+                    selectable=True,
+                    css_classes=["dim-label", "caption", "ps5-git-notes"],
+                )
+                latest_body.append(notes)
+            else:
+                latest_body.append(Gtk.Label(label="—", xalign=0, css_classes=["dim-label"]))
+            more_button = Gtk.Button(label=i18n.T("git.repo.releases"), icon_name="tag-symbolic")
+            more_button.set_halign(Gtk.Align.START)
+            more_button.connect("clicked", lambda *_: self._open_releases())
+            latest_body.append(more_button)
+        self.body_holder.append(latest_card)
+
+    # ------------------------------------------------------------------ actions
+    def _open_releases(self) -> None:
+        self.page._open_releases(self.repo)
+
+    def _refresh(self) -> None:
+        self.page._toast(i18n.T("git.repo.refreshing"))
+
+        def worker() -> None:
+            try:
+                self.page.manager.refresh_repo(self.repo_id)
+            except GitError as exc:
+                GLib.idle_add(self._refresh_done, False, str(exc))
+                return
+            GLib.idle_add(self._refresh_done, True, "")
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _refresh_done(self, ok: bool, error: str) -> bool:
+        self.page._reload()
+        try:
+            self.repo = self.page.manager.repo(self.repo_id)
+        except GitError:
+            pass
+        self._fill()
+        if ok:
+            self.page._toast(i18n.T("git.repo.refreshed", name=str(self.repo.get("name") or "")))
+        else:
+            self.page._toast(f"{self.repo.get('name') or ''}: {error}")
+        return False
+
+    def _edit(self) -> None:
+        try:
+            full = self.page.manager.repo(self.repo_id)
+        except GitError as exc:
+            self.page._toast(str(exc))
+            return
+
+        def save(data: dict) -> bool:
+            try:
+                self.page.manager.save_repo(data)
+            except GitError as exc:
+                self.page._toast(str(exc))
+                return False
+            self.page._reload()
+            try:
+                self.repo = self.page.manager.repo(self.repo_id)
+            except GitError:
+                pass
+            self._fill()
+            self.page._toast(i18n.T("git.repo.saved"))
+            return True
+
+        RepoDialog(self.window, self.page, full, save).present()
+
+    def _delete(self) -> None:
+        name = str(self.repo.get("name") or self.repo.get("path") or "")
+        repo_id = self.repo_id
+
+        def remove() -> None:
+            try:
+                self.page.manager.delete_repo(repo_id)
+            except GitError as exc:
+                self.page._toast(str(exc))
+                return
+            self.page._reload()
+            self.page._toast(i18n.T("git.repo.deleted", name=name))
+            try:
+                self.window.nav.pop()
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                self.window._sync_header()
+            except Exception:  # noqa: BLE001
+                pass
+
+        self.window.confirm(
+            i18n.T("git.repo.delete.title"),
+            i18n.T("git.repo.delete.body", name=name),
+            i18n.T("git.repo.delete"),
+            remove,
+        )
 
 
 def _repo_icon_widget(page, repo: dict, small: bool = False) -> Gtk.Label:
@@ -1512,7 +1803,7 @@ class GitPage(Adw.NavigationPage):
         actions.append(icon_button("document-edit-symbolic", i18n.T("git.repo.edit"), lambda r=repo: self._edit_repo(r)))
         card.append(actions)
         self._right_click(card, lambda r=repo, a=card: self._repo_menu_items(r, a))
-        self._double_click(card, lambda r=repo: self._open_releases(r))
+        self._double_click(card, lambda r=repo: self._open_detail(r))
         return card
 
     def _repo_row(self, repo: dict) -> Gtk.ListBoxRow:
@@ -1580,7 +1871,7 @@ class GitPage(Adw.NavigationPage):
 
         row.set_child(box)
         self._right_click(row, lambda r=repo, a=row: self._repo_menu_items(r, a))
-        self._double_click(row, lambda r=repo: self._open_releases(r))
+        self._double_click(row, lambda r=repo: self._open_detail(r))
         return row
 
     def _table(self, repos: list[dict]) -> Gtk.Widget:
@@ -1677,7 +1968,7 @@ class GitPage(Adw.NavigationPage):
             box.append(actions)
             row.set_child(box)
             self._right_click(row, lambda r=repo, a=row: self._repo_menu_items(r, a))
-            self._double_click(row, lambda r=repo: self._open_releases(r))
+            self._double_click(row, lambda r=repo: self._open_detail(r))
             listbox.append(row)
 
         listbox.set_hexpand(True)
@@ -1690,6 +1981,7 @@ class GitPage(Adw.NavigationPage):
     def _repo_menu_items(self, repo: dict, anchor: Gtk.Widget) -> list:
         pinned = bool(repo.get("pinned"))
         return [
+            ("dialog-information-symbolic", i18n.T("git.repo.detail"), lambda r=repo: self._open_detail(r)),
             ("tag-symbolic", i18n.T("git.repo.releases"), lambda r=repo: self._open_releases(r)),
             ("view-refresh-symbolic", i18n.T("ftp.refresh"), lambda r=repo: self._refresh_repo(r)),
             ("document-edit-symbolic", i18n.T("git.repo.edit"), lambda r=repo: self._edit_repo(r)),
@@ -1865,6 +2157,14 @@ class GitPage(Adw.NavigationPage):
         else:
             self._toast(i18n.T("git.repo.refresh_all.done", ok=ok))
         return False
+
+    def _open_detail(self, repo: dict) -> None:
+        try:
+            full = self.manager.repo(str(repo.get("id") or ""))
+        except GitError as exc:
+            self._toast(str(exc))
+            return
+        self.window.open_page(RepoDetailPage(self.window, self, full))
 
     def _open_releases(self, repo: dict) -> None:
         try:

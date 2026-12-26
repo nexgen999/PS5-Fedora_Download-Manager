@@ -6,6 +6,20 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.13 — 26/12/2026
+
+### Fiche dépôt en page pleine (application)
+
+- **Double-clic** sur un dépôt ou **Détails** dans le menu ⋯ / clic droit :
+  la fiche s'ouvre en page pleine, avec le bouton retour de l'en-tête comme
+  les releases.
+- Contenu : icône, nom, chemin, échantillons serveur / catégorie / langue,
+  **description complète**, **commande `git clone`** avec bouton copier,
+  **notes de la dernière release** (tag, nom, date, nombre de releases et
+  d'assets) et accès à toutes les releases.
+- Boutons : **Releases**, **Actualiser**, **Modifier**, **Supprimer**
+  (après confirmation, puis retour à la liste) et Ouvrir sur le serveur.
+
 ## 0.0.12 — 26/12/2026
 
 ### Notes de version : le vrai changelog après mise à jour

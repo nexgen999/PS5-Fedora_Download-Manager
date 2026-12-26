@@ -624,5 +624,9 @@
   "git.token.badge": "トークン",
   "git.token.provider": "サーバー",
   "git.repo.provider.auto": "自動検出",
-  "git.repo.release_count": "リリース {count} 件"
+  "git.repo.release_count": "リリース {count} 件",
+  "git.repo.detail": "詳細",
+  "git.repo.clone": "git clone コマンド",
+  "git.repo.latest_release": "最新リリース",
+  "git.release.notes": "リリースノート"
 }

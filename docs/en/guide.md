@@ -3,7 +3,7 @@
 This guide completes the presentation in the [README](../../README_en.md).
 It is in English; the French version is in [docs/fr/guide.md](../fr/guide.md).
 
-Application version: **0.0.12**.
+Application version: **0.0.13**.
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ license. Never the documentation.
 
 - **RPM**: `ps5-download-manager-<version>.rpm` (or `-latest.rpm`) on GitHub
   releases. Install:
-  `sudo dnf install ./ps5-download-manager-0.0.12-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.13-1.fc41.noarch.rpm`.
 - **Light AppImage**: `ps5-download-manager-<version>-x86_64.AppImage`. Make it
   executable and run it. It contains the app and uses Python 3 and GTK 4 from
   the system; if a package is missing, the app installs it. If FUSE is not
@@ -82,7 +82,7 @@ license. Never the documentation.
 ### 4.1 Header
 
 - **Centre**: the app icon and title.
-- **Right**: the version (`v0.0.12`), the update button (arrow icon), the
+- **Right**: the version (`v0.0.13`), the update button (arrow icon), the
   terminal icon.
 
 ### 4.2 Sidebar
@@ -358,6 +358,10 @@ server.
   Open on the server, Copy link, Copy `git clone` command, Add / remove
   favourite, **Move to** (category submenu), Edit, Duplicate, Delete (after
   confirmation).
+- **Repository details** (double-click a repository or "Details" in the
+  menu): full page with back button, full description, `git clone` command
+  with copy button, latest release notes and Releases, Refresh, Edit and
+  Delete buttons.
 - **Releases and assets**: the releases window shows the tag, name, date,
   "Latest" and "Pre-release" badges, notes and the asset list (size, download
   count). **Download** adds the chosen asset to the download manager; **📋**
