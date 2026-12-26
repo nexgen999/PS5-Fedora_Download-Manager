@@ -27,6 +27,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from .. import i18n  # noqa: E402
 from ..git import PROVIDERS, GitError  # noqa: E402
+from ..markdown_view import build_readme as _build_readme  # noqa: E402
 from .common import WidePage, icon_button, open_uri  # noqa: E402
 from .downloads import human_size  # noqa: E402
 
@@ -1088,15 +1089,19 @@ class RepoDetailPage(Adw.NavigationPage):
         elif not readme_text:
             readme_body.append(Gtk.Label(label=i18n.T("git.repo.readme.empty"), xalign=0, css_classes=["dim-label"]))
         else:
-            preview = Gtk.Label(
-                label=readme_text,
-                xalign=0,
-                wrap=True,
-                lines=12,
-                ellipsize=Pango.EllipsizeMode.END,
-                css_classes=["dim-label", "caption", "ps5-git-notes"],
-            )
-            readme_body.append(preview)
+            preview_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            preview_box.add_css_class("md-preview")
+            for preview_widget in _build_readme(
+                readme_text,
+                raw_base=str((self.readme_data or {}).get("raw_base") or ""),
+                web_base=str((self.readme_data or {}).get("web_base") or ""),
+                page_url=str(self.repo.get("url") or ""),
+                open_uri=open_uri,
+                max_blocks=6,
+                fetch_images=False,
+            ):
+                preview_box.append(preview_widget)
+            readme_body.append(preview_box)
             read_button = Gtk.Button(label=i18n.T("git.repo.readme.open"), icon_name="text-x-generic-symbolic")
             read_button.set_halign(Gtk.Align.START)
             read_button.connect("clicked", lambda *_: self._open_readme())
@@ -1268,14 +1273,18 @@ class RepoReadmePage(Adw.NavigationPage):
             css_classes=["heading"],
         )
         readme_card.append(heading)
-        body = Gtk.Label(
-            label=str(readme.get("text") or ""),
-            xalign=0,
-            wrap=True,
-            selectable=True,
-            css_classes=["ps5-git-readme"],
-        )
-        readme_card.append(body)
+        body_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        body_box.add_css_class("md-root")
+        for markdown_widget in _build_readme(
+            str(readme.get("text") or ""),
+            raw_base=str(readme.get("raw_base") or ""),
+            web_base=str(readme.get("web_base") or ""),
+            page_url=str(repo.get("url") or readme.get("url") or ""),
+            open_uri=open_uri,
+            fetch_images=True,
+        ):
+            body_box.append(markdown_widget)
+        readme_card.append(body_box)
         self.column.append(readme_card)
         self.scroller.set_child(self.column)
         self.set_child(self.scroller)

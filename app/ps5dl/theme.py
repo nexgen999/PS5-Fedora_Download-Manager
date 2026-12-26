@@ -146,6 +146,37 @@ TERMINAL_CSS = """
   font-size: 0.92em;
   padding: 4px 2px;
 }
+.md-heading { font-weight: 700; }
+.md-h1 { font-size: 1.55em; }
+.md-h2 { font-size: 1.3em; }
+.md-h3 { font-size: 1.12em; }
+.md-h4, .md-h5, .md-h6 { font-size: 1em; }
+.md-hr { margin-top: 4px; margin-bottom: 4px; opacity: 0.5; }
+.md-code-wrap {
+  border-radius: 8px;
+  background-color: alpha(currentColor, 0.07);
+}
+.md-code {
+  font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: 0.9em;
+  padding: 10px 12px;
+}
+.md-quote-line {
+  border-left: 3px solid alpha(currentColor, 0.35);
+  padding-left: 12px;
+}
+.md-bullet { opacity: 0.75; }
+.md-img-alt {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.08);
+  font-size: 0.9em;
+}
+.md-img-link { text-decoration: underline; }
+.md-images { margin-top: 2px; margin-bottom: 2px; }
+.md-th { font-weight: 700; }
+.md-table-wrap { border-radius: 8px; }
+.md-preview { opacity: 0.96; }
 .ps5-git-asset {
   padding: 6px 8px;
   border-radius: 9px;

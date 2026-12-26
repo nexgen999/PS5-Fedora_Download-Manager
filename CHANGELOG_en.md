@@ -6,7 +6,7 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
-## 0.0.14 — 2026-12-26
+## 0.0.15 — 2026-12-26
 
 ### Repository details page (app)
 

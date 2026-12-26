@@ -1171,3 +1171,80 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
     flex: 1 1 auto;
   }
 }
+
+/* ---------------------------------------------------- rendu Markdown */
+.md-body {
+  color: inherit;
+  line-height: 1.55;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.md-body > :first-child { margin-top: 0; }
+.md-body > :last-child { margin-bottom: 0; }
+.md-h {
+  margin: 18px 0 8px;
+  line-height: 1.25;
+}
+.md-h1 { font-size: 1.55rem; padding-bottom: 6px; border-bottom: 1px solid rgba(127, 127, 127, 0.25); }
+.md-h2 { font-size: 1.3rem; padding-bottom: 5px; border-bottom: 1px solid rgba(127, 127, 127, 0.2); }
+.md-h3 { font-size: 1.12rem; }
+.md-h4, .md-h5, .md-h6 { font-size: 1rem; }
+.md-p { margin: 8px 0; }
+.md-center { text-align: center; }
+.md-center .md-img { margin: 2px 4px; }
+.md-body a { color: #4f9cf9; text-decoration: none; }
+.md-body a:hover { text-decoration: underline; }
+.md-body code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(127, 127, 127, 0.16);
+  font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: 0.9em;
+}
+.md-code {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.12);
+  overflow-x: auto;
+  white-space: pre;
+  font-family: "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.md-code code { padding: 0; background: none; font-size: inherit; }
+.md-list { margin: 8px 0; padding-left: 24px; }
+.md-list li { margin: 3px 0; }
+.md-quote {
+  margin: 10px 0;
+  padding: 6px 14px;
+  border-left: 3px solid rgba(127, 127, 127, 0.45);
+  color: inherit;
+  opacity: 0.92;
+}
+.md-quote .md-p { margin: 4px 0; }
+.md-hr { border: 0; border-top: 1px solid rgba(127, 127, 127, 0.3); margin: 16px 0; }
+.md-table-wrap { overflow-x: auto; margin: 10px 0; }
+.md-table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+.md-table th, .md-table td { padding: 6px 10px; border: 1px solid rgba(127, 127, 127, 0.28); text-align: left; vertical-align: top; }
+.md-table th { background: rgba(127, 127, 127, 0.12); }
+.md-img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+  border-radius: 4px;
+}
+.md-img-alt {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.14);
+  font-size: 0.88rem;
+}
+.md-preview {
+  max-height: 340px;
+  overflow: hidden;
+  position: relative;
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+}

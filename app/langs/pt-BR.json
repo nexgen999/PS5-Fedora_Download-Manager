@@ -253,7 +253,7 @@
   "dl.history.cleared": "Histórico limpo.",
   "dl.notify.done": "Download concluído: {name}",
   "dl.http.user_agent": "User-Agent",
-  "dl.http.user_agent.sub": "Empty = browser User-Agent. Some file hosts require one.",
+  "dl.http.user_agent.sub": "Navegador imitado para os downloads. O Chrome funciona na maioria dos servidores.",
   "dl.http.retries": "Retries",
   "dl.http.retries.sub": "Automatic retries after a network error (0 to 10)",
   "dl.http.gofile_token": "Gofile token",
@@ -633,5 +633,14 @@
   "git.repo.readme.loading": "Carregando README…",
   "git.repo.readme.empty": "Nenhum README encontrado para este repositório.",
   "git.repo.readme.open": "Ler o README",
-  "git.repo.readme.fail": "README indisponível: {error}"
+  "git.repo.readme.fail": "README indisponível: {error}",
+  "dl.http.ua.chrome": "Chrome (Windows)",
+  "dl.http.ua.firefox": "Firefox (Windows)",
+  "dl.http.ua.edge": "Microsoft Edge (Windows)",
+  "dl.http.ua.safari": "Safari (macOS)",
+  "dl.http.ua.opera": "Opera (Windows)",
+  "dl.http.ua.brave": "Brave (Windows)",
+  "dl.http.ua.vivaldi": "Vivaldi (Windows)",
+  "dl.http.ua.android": "Chrome (Android)",
+  "dl.http.ua.ios": "Safari (iOS)"
 }

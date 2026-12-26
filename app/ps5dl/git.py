@@ -241,6 +241,23 @@ def _sort_assets(assets: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
+def _readme_bases(provider: str, host: str, path: str, page_url: str) -> tuple[str, str]:
+    """Bases d'URL pour les images et liens relatifs d'un README (branche HEAD)."""
+    base = (page_url or "").rstrip("/")
+    if not base:
+        base = f"https://{host}/{path}"
+    if provider == "github":
+        raw_base = f"https://raw.githubusercontent.com/{path}/HEAD/"
+        web_base = f"{base}/blob/HEAD/"
+    elif provider == "gitlab":
+        raw_base = f"{base}/-/raw/HEAD/"
+        web_base = f"{base}/-/blob/HEAD/"
+    else:
+        raw_base = f"{base}/raw/branch/HEAD/"
+        web_base = f"{base}/src/branch/HEAD/"
+    return raw_base, web_base
+
+
 class GitManager:
     def __init__(
         self,
@@ -1105,10 +1122,14 @@ class GitManager:
                 last_error = str(exc)
                 continue
             if text.strip():
+                page_url = str(repo.get("url") or "")
+                raw_base, web_base = _readme_bases(provider, repo.get("host", ""), path, page_url)
                 return {
                     "name": "README.md",
                     "text": text[:180_000],
-                    "url": str(repo.get("url") or ""),
+                    "url": page_url,
+                    "raw_base": raw_base,
+                    "web_base": web_base,
                 }
         raise GitError(last_error)
 

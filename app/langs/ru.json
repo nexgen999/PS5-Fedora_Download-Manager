@@ -253,7 +253,7 @@
   "dl.history.cleared": "История очищена.",
   "dl.notify.done": "Загрузка завершена: {name}",
   "dl.http.user_agent": "User-Agent",
-  "dl.http.user_agent.sub": "Empty = browser User-Agent. Some file hosts require one.",
+  "dl.http.user_agent.sub": "Браузер, которому подражает приложение. Chrome подходит для большинства хостингов.",
   "dl.http.retries": "Retries",
   "dl.http.retries.sub": "Automatic retries after a network error (0 to 10)",
   "dl.http.gofile_token": "Gofile token",
@@ -633,5 +633,14 @@
   "git.repo.readme.loading": "Загрузка README…",
   "git.repo.readme.empty": "README для этого репозитория не найден.",
   "git.repo.readme.open": "Читать README",
-  "git.repo.readme.fail": "README недоступен: {error}"
+  "git.repo.readme.fail": "README недоступен: {error}",
+  "dl.http.ua.chrome": "Chrome (Windows)",
+  "dl.http.ua.firefox": "Firefox (Windows)",
+  "dl.http.ua.edge": "Microsoft Edge (Windows)",
+  "dl.http.ua.safari": "Safari (macOS)",
+  "dl.http.ua.opera": "Opera (Windows)",
+  "dl.http.ua.brave": "Brave (Windows)",
+  "dl.http.ua.vivaldi": "Vivaldi (Windows)",
+  "dl.http.ua.android": "Chrome (Android)",
+  "dl.http.ua.ios": "Safari (iOS)"
 }

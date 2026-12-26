@@ -3495,6 +3495,190 @@ function gitBindReleases(holder, repo) {
   };
 }
 
+/* ------------------------------------------------ rendu Markdown (README) */
+
+function mdResolve(url, base, pageUrl) {
+  const u = String(url == null ? "" : url).trim();
+  if (!u) return "";
+  if (u.startsWith("#")) return String(pageUrl || base || "") + u;
+  if (/^(https?:|mailto:|data:image\/)/i.test(u)) return u;
+  if (u.startsWith("//")) return "https:" + u;
+  if (base) {
+    try { return new URL(u, base).href; } catch (_e) { return u; }
+  }
+  return u;
+}
+
+function mdEscape(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function mdEmph(text) {
+  let s = text;
+  s = s.replace(/\*\*\*([^*\n]+)\*\*\*/g, "<strong><em>$1</em></strong>");
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  s = s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+  s = s.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  return s;
+}
+
+function mdImageHtml(alt, src, ctx) {
+  const url = mdResolve(src, ctx.rawBase, ctx.pageUrl);
+  if (!/^(https?:|data:image\/)/i.test(url)) {
+    return `<span class="md-img-alt">🖼 ${mdEscape(alt || src)}</span>`;
+  }
+  return `<img class="md-img" src="${mdEscape(url)}" alt="${mdEscape(alt || "")}" loading="lazy" referrerpolicy="no-referrer">`;
+}
+
+function mdInline(source, ctx) {
+  const stash = [];
+  const keep = (html) => { stash.push(html); return `\u0000${stash.length - 1}\u0000`; };
+  const tagMap = { strong: "strong", b: "strong", em: "em", i: "em", code: "code", del: "del", s: "del", strike: "del", sub: "sub", sup: "sup", u: "u", mark: "mark", kbd: "kbd" };
+  let s = String(source == null ? "" : source).replace(/\u0000/g, "");
+  // code inline
+  s = s.replace(/`([^`\n]+)`/g, (_m, code) => keep(`<code>${mdEscape(code)}</code>`));
+  // images Markdown puis HTML
+  s = s.replace(/!\[([^\]]*)\]\(\s*([^\s)]+)(?:\s+"[^"]*")?\s*\)/g, (_m, alt, url) => keep(mdImageHtml(alt, url, ctx)));
+  s = s.replace(/<img\b[^>]*>/gi, (tag) => {
+    const srcm = tag.match(/\bsrc\s*=\s*["']([^"']*)["']/i) || tag.match(/\bsrc\s*=\s*([^\s>]+)/i);
+    if (!srcm) return "";
+    const altm = tag.match(/\balt\s*=\s*["']([^"']*)["']/i);
+    return keep(mdImageHtml(altm ? altm[1] : "", srcm[1], ctx));
+  });
+  // balises HTML inline simples
+  s = s.replace(/<(\/?)(strong|b|em|i|code|del|s|strike|sub|sup|u|mark|kbd)\b[^>]*>/gi, (_m, close, tag) => keep(`<${close}${tagMap[tag.toLowerCase()]}>`));
+  s = s.replace(/<br\s*\/?>/gi, () => keep("<br>"));
+  // <summary> et balises de bloc : on garde le texte
+  s = s.replace(/<summary\b[^>]*>/gi, () => keep("<strong>"));
+  s = s.replace(/<\/summary\s*>/gi, () => keep("</strong>"));
+  s = s.replace(/<\/?(?:p|div|center|details|picture|source|figure|figcaption|span|h[1-6])\b[^>]*>/gi, "");
+  // liens HTML puis Markdown
+  s = s.replace(/<a\b[^>]*\bhref\s*=\s*["']([^"']*)["'][^>]*>/gi, (_m, url) => keep(`<a href="${mdEscape(mdResolve(url, ctx.webBase, ctx.pageUrl))}" target="_blank" rel="noopener noreferrer">`));
+  s = s.replace(/<\/a\s*>/gi, () => keep("</a>"));
+  s = s.replace(/\[([^\]]+)\]\(\s*([^\s)]+)(?:\s+"[^"]*")?\s*\)/g, (_m, label, url) =>
+    keep(`<a href="${mdEscape(mdResolve(url, ctx.webBase, ctx.pageUrl))}" target="_blank" rel="noopener noreferrer">${mdEmph(mdEscape(label))}</a>`));
+  s = s.replace(/<(https?:\/\/[^>\s]+)>/gi, (_m, url) => keep(`<a href="${mdEscape(url)}" target="_blank" rel="noopener noreferrer">${mdEscape(url)}</a>`));
+  // entités HTML courantes
+  s = s.replace(/&nbsp;/gi, "\u00a0").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&mdash;/gi, "—").replace(/&ndash;/gi, "–")
+    .replace(/&hellip;/gi, "…").replace(/&copy;/gi, "©").replace(/&times;/gi, "×");
+  // échappement puis emphase Markdown
+  s = mdEmph(mdEscape(s));
+  return s.replace(/\u0000(\d+)\u0000/g, (_m, idx) => stash[Number(idx)] || "");
+}
+
+function mdRender(source, options) {
+  const ctx = Object.assign({ rawBase: "", webBase: "", pageUrl: "" }, options || {});
+  const lines = String(source == null ? "" : source).replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n");
+  const out = [];
+  let para = [];
+  let paraCenter = false;
+  const flushPara = () => {
+    if (!para.length) return;
+    const raw = para.join("\n");
+    para = [];
+    const centered = paraCenter || /align\s*=\s*["']?center/i.test(raw);
+    paraCenter = false;
+    const body = mdInline(raw, ctx).replace(/\s*\n\s*/g, " ").trim();
+    if (body) out.push(`<p class="md-p${centered ? " md-center" : ""}">${body}</p>`);
+  };
+  const isTableSep = (line) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+  const splitRow = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const fence = line.match(/^\s*```\s*([\w+-]*)\s*$/);
+    if (fence) {
+      flushPara();
+      const code = [];
+      i += 1;
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { code.push(lines[i]); i += 1; }
+      i += 1;
+      out.push(`<pre class="md-code"><code>${mdEscape(code.join("\n"))}</code></pre>`);
+      continue;
+    }
+    if (!line.trim()) { flushPara(); i += 1; continue; }
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/);
+    if (heading) {
+      flushPara();
+      const level = heading[1].length;
+      out.push(`<h${level} class="md-h md-h${level}">${mdInline(heading[2], ctx)}</h${level}>`);
+      i += 1; continue;
+    }
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flushPara(); out.push(`<hr class="md-hr">`); i += 1; continue; }
+    if (para.length && /^\s{0,3}(=+|-+)\s*$/.test(line)) {
+      const rawHead = para.join(" ");
+      para = []; paraCenter = false;
+      const lvl = line.trim().startsWith("=") ? 1 : 2;
+      out.push(`<h${lvl} class="md-h md-h${lvl}">${mdInline(rawHead, ctx)}</h${lvl}>`);
+      i += 1; continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      flushPara();
+      const headers = splitRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) { rows.push(splitRow(lines[i])); i += 1; }
+      out.push(`<div class="md-table-wrap"><table class="md-table"><thead><tr>${headers.map((h) => `<th>${mdInline(h, ctx)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${headers.map((_h, idx) => `<td>${mdInline(r[idx] || "", ctx)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+      continue;
+    }
+    if (/^\s{0,3}>\s?/.test(line)) {
+      flushPara();
+      const quoted = [];
+      while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) { quoted.push(lines[i].replace(/^\s{0,3}>\s?/, "")); i += 1; }
+      out.push(`<blockquote class="md-quote">${mdRender(quoted.join("\n"), ctx)}</blockquote>`);
+      continue;
+    }
+    const li = line.match(/^(\s{0,3})([-*+]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      flushPara();
+      const ordered = /\d/.test(li[2]);
+      const items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s{0,3})([-*+]|\d+[.)])\s+(.*)$/);
+        if (m) { items.push(m[3]); i += 1; continue; }
+        if (lines[i].trim() && /^\s{2,}\S/.test(lines[i]) && items.length) { items[items.length - 1] += " " + lines[i].trim(); i += 1; continue; }
+        break;
+      }
+      const tag = ordered ? "ol" : "ul";
+      out.push(`<${tag} class="md-list">${items.map((it) => `<li>${mdInline(it, ctx)}</li>`).join("")}</${tag}>`);
+      continue;
+    }
+    if (/align\s*=\s*["']?center/i.test(line)) paraCenter = true;
+    const cleaned = line.replace(/<\/?(?:p|div|center)\b[^>]*>/gi, "").replace(/<\/?summary\b[^>]*>/gi, "");
+    if (cleaned.trim()) para.push(cleaned);
+    i += 1;
+  }
+  flushPara();
+  return out.join("\n");
+}
+
+function mdBindImages(root) {
+  if (!root) return;
+  root.querySelectorAll("img.md-img").forEach((img) => {
+    img.addEventListener("error", () => {
+      const span = document.createElement("span");
+      span.className = "md-img-alt";
+      span.textContent = `🖼 ${img.alt || "image"}`;
+      const link = img.closest("a");
+      if (link) span.title = link.href;
+      img.replaceWith(span);
+    });
+  });
+}
+
+function mdContext(repo, data) {
+  const readme = data || {};
+  return {
+    rawBase: readme.raw_base || "",
+    webBase: readme.web_base || "",
+    pageUrl: (repo && repo.url) || readme.url || "",
+  };
+}
+
 /* ------------------------------------------------ fiche dépôt (page pleine) */
 
 function gitOpenDetail(repoId) {
@@ -3516,7 +3700,13 @@ async function gitEnsureReadme(repoId, force) {
     const data = await api("/api/git/readme", { method: "POST", body: { repo_id: repoId } });
     state.git.readme[key] = {
       loading: false,
-      data: { name: data.name || "README.md", text: data.text || "", url: data.url || "" },
+      data: {
+        name: data.name || "README.md",
+        text: data.text || "",
+        url: data.url || "",
+        raw_base: data.raw_base || "",
+        web_base: data.web_base || "",
+      },
       error: "",
     };
   } catch (err) {
@@ -3538,7 +3728,7 @@ function renderGitReadme(panel, repo) {
   } else if (!text.trim()) {
     body = `<p class="git-muted">${esc(t("git.repo.readme.empty"))}</p>`;
   } else {
-    body = `<pre class="git-readme-full">${esc(text)}</pre>`;
+    body = `<div class="md-body">${mdRender(text, mdContext(repo, readme.data))}</div>`;
   }
   panel.innerHTML =
     `<div class="git-detail">` +
@@ -3553,6 +3743,7 @@ function renderGitReadme(panel, repo) {
     state.git.readmeOpen = false;
     renderGitPanel();
   });
+  mdBindImages(panel);
   const retry = panel.querySelector("[data-readme-retry]");
   if (retry) retry.addEventListener("click", () => gitEnsureReadme(repo.id, true));
 }
@@ -3603,7 +3794,7 @@ function renderGitDetail() {
     if (!text.trim()) {
       readmeHtml = `<p class="git-muted">${esc(t("git.repo.readme.empty"))}</p>`;
     } else {
-      readmeHtml = `<pre class="git-readme-preview">${esc(text.slice(0, 1800))}${text.length > 1800 ? "\n…" : ""}</pre>` +
+      readmeHtml = `<div class="md-body md-preview">${mdRender(text.slice(0, 5000), mdContext(repo, readme.data))}</div>` +
         `<div class="inline"><button type="button" class="btn small primary" data-detail-readme>📄 ${esc(t("git.repo.readme.open"))}</button></div>`;
     }
   }
@@ -3638,6 +3829,7 @@ function renderGitDetail() {
     `<div class="card git-detail-card"><h2>${esc(t("git.repo.readme"))}</h2>${readmeHtml}</div>` +
     `</div>`;
 
+  mdBindImages(panel);
   const on = (sel, handler) => {
     const el = panel.querySelector(sel);
     if (el) el.addEventListener("click", handler);

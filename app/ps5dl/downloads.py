@@ -196,7 +196,7 @@ class DownloadManager:
         if speed_limit_kbps is not None:
             self.speed_limit_kbps = max(0, int(speed_limit_kbps))
         if user_agent is not None:
-            self.http_user_agent = str(user_agent or "").strip()
+            self.http_user_agent = net.user_agent_for(str(user_agent or "")) if str(user_agent or "").strip() else ""
         if retries is not None:
             self.http_retries = max(0, min(10, int(retries)))
         if gofile_token is not None:

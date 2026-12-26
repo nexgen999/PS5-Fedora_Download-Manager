@@ -66,10 +66,21 @@ DL_SCHEMA = [
     # -------------------------------------------------------------------- HTTP
     {
         "key": "dl_http_user_agent",
-        "type": "string",
+        "type": "choice",
         "section": "http",
         "title": "dl.http.user_agent",
         "subtitle": "dl.http.user_agent.sub",
+        "choices": [
+            ("chrome", "dl.http.ua.chrome"),
+            ("firefox", "dl.http.ua.firefox"),
+            ("edge", "dl.http.ua.edge"),
+            ("safari", "dl.http.ua.safari"),
+            ("opera", "dl.http.ua.opera"),
+            ("brave", "dl.http.ua.brave"),
+            ("vivaldi", "dl.http.ua.vivaldi"),
+            ("android", "dl.http.ua.android"),
+            ("ios", "dl.http.ua.ios"),
+        ],
         "apply": "downloads",
     },
     {
@@ -181,7 +192,7 @@ DL_DEFAULTS = {
     "dl_speed_limit": 0,
     "dl_auto_resume": True,
     "dl_notifications": True,
-    "dl_http_user_agent": "",
+    "dl_http_user_agent": "chrome",
     "dl_http_retries": 2,
     "dl_gofile_token": "",
     "dl_ftp_passive": True,

@@ -253,7 +253,7 @@
   "dl.history.cleared": "Geçmiş temizlendi.",
   "dl.notify.done": "İndirme tamamlandı: {name}",
   "dl.http.user_agent": "User-Agent",
-  "dl.http.user_agent.sub": "Empty = browser User-Agent. Some file hosts require one.",
+  "dl.http.user_agent.sub": "İndirmelerde taklit edilen tarayıcı. Chrome çoğu barındırıcıda çalışır.",
   "dl.http.retries": "Retries",
   "dl.http.retries.sub": "Automatic retries after a network error (0 to 10)",
   "dl.http.gofile_token": "Gofile token",
@@ -633,5 +633,14 @@
   "git.repo.readme.loading": "README yükleniyor…",
   "git.repo.readme.empty": "Bu depo için README bulunamadı.",
   "git.repo.readme.open": "README oku",
-  "git.repo.readme.fail": "README kullanılamıyor: {error}"
+  "git.repo.readme.fail": "README kullanılamıyor: {error}",
+  "dl.http.ua.chrome": "Chrome (Windows)",
+  "dl.http.ua.firefox": "Firefox (Windows)",
+  "dl.http.ua.edge": "Microsoft Edge (Windows)",
+  "dl.http.ua.safari": "Safari (macOS)",
+  "dl.http.ua.opera": "Opera (Windows)",
+  "dl.http.ua.brave": "Brave (Windows)",
+  "dl.http.ua.vivaldi": "Vivaldi (Windows)",
+  "dl.http.ua.android": "Chrome (Android)",
+  "dl.http.ua.ios": "Safari (iOS)"
 }
