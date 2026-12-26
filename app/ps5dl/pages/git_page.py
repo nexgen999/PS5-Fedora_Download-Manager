@@ -1182,13 +1182,22 @@ class GitPage(Adw.NavigationPage):
             pass
         sidebar_scroller = Gtk.ScrolledWindow(width_request=240)
         sidebar_scroller.set_hexpand(False)
+        sidebar_scroller.set_margin_end(6)
         sidebar_scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         self.sidebar_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=2, margin_bottom=4)
         sidebar_scroller.set_child(self.sidebar_holder)
         body.set_start_child(sidebar_scroller)
 
-        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
-        self.count_label = Gtk.Label(xalign=0, css_classes=["dim-label", "caption"])
+        right = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            hexpand=True,
+            margin_start=18,
+            margin_end=6,
+            margin_top=4,
+            margin_bottom=8,
+        )
+        self.count_label = Gtk.Label(xalign=0, css_classes=["dim-label", "caption"], margin_bottom=2)
         right.append(self.count_label)
         self.content_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True)
         right.append(self.content_holder)
@@ -1374,11 +1383,13 @@ class GitPage(Adw.NavigationPage):
             flow.set_selection_mode(Gtk.SelectionMode.NONE)
             flow.set_homogeneous(True)
             flow.set_valign(Gtk.Align.START)
-            flow.set_column_spacing(8)
-            flow.set_row_spacing(8)
+            flow.set_hexpand(True)
+            flow.set_column_spacing(14)
+            flow.set_row_spacing(14)
+            flow.set_margin_top(4)
             try:
                 flow.set_min_children_per_line(1)
-                flow.set_max_children_per_line(4)
+                flow.set_max_children_per_line(3)
             except Exception:  # noqa: BLE001
                 pass
             for repo in repos:
@@ -1454,41 +1465,40 @@ class GitPage(Adw.NavigationPage):
     def _repo_card(self, repo: dict) -> Gtk.Widget:
         card = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=10,
-            css_classes=["card", "ps5-ftp-card", "ps5-git-card"],
-            width_request=250,
+            spacing=12,
+            css_classes=["card", "ps5-git-card"],
+            width_request=280,
             hexpand=True,
-            margin_top=4,
-            margin_bottom=4,
-            margin_start=4,
-            margin_end=4,
         )
-        top = Gtk.Box(spacing=10)
+        top = Gtk.Box(spacing=12)
         top.append(self._repo_icon(repo))
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
         name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["heading"])
         name.set_ellipsize(Pango.EllipsizeMode.END)
+        name.set_tooltip_text(str(repo.get("name") or ""))
         sub = Gtk.Label(label=str(repo.get("path") or repo.get("host") or ""), xalign=0, css_classes=["dim-label", "caption"])
         sub.set_ellipsize(Pango.EllipsizeMode.END)
+        sub.set_tooltip_text(str(repo.get("path") or repo.get("host") or ""))
         text.append(name)
         text.append(sub)
         top.append(text)
         if repo.get("pinned"):
-            star = Gtk.Button(label="★", tooltip_text=i18n.T("git.repo.unpin"), css_classes=["flat", "ps5-git-star"])
+            star = Gtk.Button(label="★", tooltip_text=i18n.T("git.repo.unpin"), css_classes=["flat", "ps5-git-star"], valign=Gtk.Align.START)
             star.connect("clicked", lambda *_, r=repo: self._toggle_pin(r))
             top.append(star)
         anchor = card
         top.append(self._menu_button(lambda a=anchor, r=repo: self._repo_menu_items(r, a), i18n.T("ftp.site.more")))
         card.append(top)
-        desc_text = str(repo.get("description") or "").strip() or str(repo.get("path") or "")
+        desc_text = str(repo.get("description") or "").strip()
         desc = Gtk.Label(
-            label=desc_text,
+            label=desc_text or str(repo.get("path") or ""),
             xalign=0,
             wrap=True,
             lines=2,
             ellipsize=Pango.EllipsizeMode.END,
-            max_width_chars=34,
+            max_width_chars=42,
             css_classes=["dim-label", "caption"],
+            tooltip_text=desc_text or None,
         )
         card.append(desc)
         card.append(self._tags_box(repo))
@@ -1507,28 +1517,67 @@ class GitPage(Adw.NavigationPage):
 
     def _repo_row(self, repo: dict) -> Gtk.ListBoxRow:
         row = Gtk.ListBoxRow(activatable=False)
-        box = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=8, margin_bottom=8)
+        box = Gtk.Box(spacing=14, margin_start=16, margin_end=14, margin_top=12, margin_bottom=12, hexpand=True)
         box.append(self._repo_icon(repo, small=True))
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True, valign=Gtk.Align.CENTER)
         name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["heading"])
         name.set_ellipsize(Pango.EllipsizeMode.END)
-        sub_bits = [str(repo.get("path") or "")]
-        if repo.get("description"):
-            sub_bits.append(str(repo.get("description")))
-        sub = Gtk.Label(label=" · ".join(sub_bits), xalign=0, css_classes=["dim-label", "caption"])
-        sub.set_ellipsize(Pango.EllipsizeMode.END)
+        name.set_tooltip_text(str(repo.get("name") or ""))
         text.append(name)
-        text.append(sub)
+        path_text = str(repo.get("path") or repo.get("host") or "")
+        path = Gtk.Label(label=path_text, xalign=0, css_classes=["dim-label", "caption"])
+        path.set_ellipsize(Pango.EllipsizeMode.END)
+        path.set_tooltip_text(path_text)
+        text.append(path)
+        desc_text = str(repo.get("description") or "").strip()
+        if desc_text:
+            desc = Gtk.Label(label=desc_text, xalign=0, css_classes=["dim-label", "caption"])
+            desc.set_ellipsize(Pango.EllipsizeMode.END)
+            desc.set_tooltip_text(desc_text)
+            text.append(desc)
+        text.append(self._tags_box(repo))
         box.append(text)
-        box.append(self._tags_box(repo))
-        box.append(self._release_summary(repo))
+
+        meta = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER, width_request=150)
+        meta.set_size_request(150, -1)
+        if repo.get("fetch_error"):
+            err = Gtk.Label(label=f"⚠ {repo['fetch_error']}", xalign=1, css_classes=["dim-label", "caption", "ps5-git-error"])
+            err.set_ellipsize(Pango.EllipsizeMode.END)
+            err.set_tooltip_text(str(repo.get("fetch_error") or ""))
+            meta.append(err)
+        elif repo.get("latest_tag"):
+            tag = Gtk.Label(label=str(repo["latest_tag"]), halign=Gtk.Align.END, css_classes=["caption", "ps5-git-tag"])
+            meta.append(tag)
+            date_text = _date(repo.get("latest_published"))
+            if date_text:
+                meta.append(Gtk.Label(label=date_text, xalign=1, css_classes=["dim-label", "caption"]))
+            releases = repo.get("releases") or []
+            asset_count = len(releases[0].get("assets") or []) if releases else 0
+            details = [i18n.T("git.repo.releases")]
+            if asset_count:
+                details.append(i18n.T("git.repo.assets", count=asset_count))
+            meta.append(Gtk.Label(label=" · ".join(details), xalign=1, css_classes=["dim-label", "caption"]))
+        else:
+            meta.append(
+                Gtk.Label(
+                    label=i18n.T("git.repo.no_release") if repo.get("fetched_at") else i18n.T("git.repo.not_fetched"),
+                    xalign=1,
+                    css_classes=["dim-label", "caption"],
+                )
+            )
+        box.append(meta)
+
+        actions = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
         releases_button = Gtk.Button(label=i18n.T("git.repo.releases"), icon_name="tag-symbolic")
         releases_button.add_css_class("suggested-action")
         releases_button.set_valign(Gtk.Align.CENTER)
         releases_button.connect("clicked", lambda *_, r=repo: self._open_releases(r))
-        box.append(releases_button)
-        box.append(icon_button("document-edit-symbolic", i18n.T("git.repo.edit"), lambda r=repo: self._edit_repo(r)))
-        box.append(self._menu_button(lambda r=repo, a=row: self._repo_menu_items(r, a), i18n.T("ftp.site.more")))
+        actions.append(releases_button)
+        actions.append(icon_button("document-edit-symbolic", i18n.T("git.repo.edit"), lambda r=repo: self._edit_repo(r)))
+        actions.append(self._menu_button(lambda r=repo, a=row: self._repo_menu_items(r, a), i18n.T("ftp.site.more")))
+        box.append(actions)
+
         row.set_child(box)
         self._right_click(row, lambda r=repo, a=row: self._repo_menu_items(r, a))
         self._double_click(row, lambda r=repo: self._open_releases(r))
@@ -1537,7 +1586,8 @@ class GitPage(Adw.NavigationPage):
     def _table(self, repos: list[dict]) -> Gtk.Widget:
         listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
         header = Gtk.ListBoxRow(activatable=False)
-        head_box = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=6, margin_bottom=6)
+        head_box = Gtk.Box(spacing=12, margin_start=16, margin_end=14, margin_top=8, margin_bottom=8)
+        head_box.set_hexpand(True)
 
         def _head(text: str, width: int = 0, expand: bool = False) -> Gtk.Label:
             label = Gtk.Label(label=text, xalign=0, css_classes=["dim-label", "caption"], hexpand=expand)
@@ -1546,20 +1596,19 @@ class GitPage(Adw.NavigationPage):
             label.set_ellipsize(Pango.EllipsizeMode.END)
             return label
 
-        head_box.set_hexpand(True)
         head_box.append(_head(i18n.T("git.col.repo"), expand=True))
-        head_box.append(_head(i18n.T("git.col.server"), 84))
-        head_box.append(_head(i18n.T("git.col.category"), 84))
-        head_box.append(_head(i18n.T("git.col.release"), 100))
-        head_box.append(_head(i18n.T("git.col.assets"), 56))
-        head_box.append(_head(i18n.T("git.col.actions"), 104))
+        head_box.append(_head(i18n.T("git.col.server"), 88))
+        head_box.append(_head(i18n.T("git.col.category"), 88))
+        head_box.append(_head(i18n.T("git.col.release"), 104))
+        head_box.append(_head(i18n.T("git.col.assets"), 60))
+        head_box.append(_head(i18n.T("git.col.actions"), 110))
         header.set_child(head_box)
         listbox.append(header)
 
         for repo in repos:
             row = Gtk.ListBoxRow(activatable=False)
-            box = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=6, margin_bottom=6, hexpand=True)
-            repo_box = Gtk.Box(spacing=8, hexpand=True)
+            box = Gtk.Box(spacing=12, margin_start=16, margin_end=14, margin_top=10, margin_bottom=10, hexpand=True)
+            repo_box = Gtk.Box(spacing=10, hexpand=True)
             repo_box.append(self._repo_icon(repo, small=True))
             repo_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, hexpand=True)
             name = Gtk.Label(label=str(repo.get("name") or ""), xalign=0, css_classes=["heading"])
@@ -1574,26 +1623,27 @@ class GitPage(Adw.NavigationPage):
             box.append(repo_box)
 
             server = self._provider_chip(str(repo.get("provider") or "github"))
-            server.set_size_request(84, -1)
+            server.set_size_request(88, -1)
             server.set_halign(Gtk.Align.START)
             box.append(server)
 
             category = self._category_for(repo)
             if category is not None:
                 chip = self._category_chip(category)
-                chip.set_size_request(84, -1)
+                chip.set_size_request(88, -1)
                 chip.set_halign(Gtk.Align.START)
                 box.append(chip)
             else:
                 none = Gtk.Label(label="—", xalign=0, css_classes=["dim-label", "caption"])
-                none.set_size_request(84, -1)
+                none.set_size_request(88, -1)
                 box.append(none)
 
-            release_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            release_box.set_size_request(100, -1)
+            release_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            release_box.set_size_request(104, -1)
             if repo.get("fetch_error"):
                 err = Gtk.Label(label=f"⚠ {repo['fetch_error']}", xalign=0, css_classes=["dim-label", "caption", "ps5-git-error"])
                 err.set_ellipsize(Pango.EllipsizeMode.END)
+                err.set_tooltip_text(str(repo.get("fetch_error") or ""))
                 release_box.append(err)
             elif repo.get("latest_tag"):
                 release_box.append(Gtk.Label(label=str(repo["latest_tag"]), xalign=0, css_classes=["caption", "ps5-git-tag"]))
@@ -1616,11 +1666,11 @@ class GitPage(Adw.NavigationPage):
                 xalign=0,
                 css_classes=["dim-label", "caption"],
             )
-            assets.set_size_request(56, -1)
+            assets.set_size_request(60, -1)
             box.append(assets)
 
-            actions = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER)
-            actions.set_size_request(104, -1)
+            actions = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+            actions.set_size_request(110, -1)
             actions.append(icon_button("tag-symbolic", i18n.T("git.repo.releases"), lambda r=repo: self._open_releases(r), ["flat"]))
             actions.append(icon_button("document-edit-symbolic", i18n.T("git.repo.edit"), lambda r=repo: self._edit_repo(r), ["flat"]))
             actions.append(self._menu_button(lambda r=repo, a=row: self._repo_menu_items(r, a), i18n.T("ftp.site.more")))

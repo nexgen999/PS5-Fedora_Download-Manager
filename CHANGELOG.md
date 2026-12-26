@@ -6,6 +6,25 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.11 — 26/12/2026
+
+### Dépôts Git : interface plus aérée et plus lisible
+
+- **Espace** entre la barre des catégories et la liste des dépôts : marge de
+  18 px à gauche du contenu, la barre latérale ne touche plus la séparation.
+- **Vue tuiles** : 3 cartes par ligne au maximum, espacement de 14 px,
+  cartes plus grandes (280 px minimum) avec icône, nom, chemin, description
+  sur 2 lignes, étiquettes serveur/catégorie/langue, résumé de release et
+  bouton Releases pleine largeur.
+- **Vue liste** : chaque ligne est réorganisée en colonnes lisibles : icône,
+  nom, chemin, description, étiquettes, puis une colonne alignée à droite
+  pour la dernière release, sa date, le nombre de releases et d'assets, et
+  enfin les boutons Releases, Modifier et le menu. Marges et espacements
+  augmentés, textes longs coupés avec info-bulle.
+- **Vue tableau** : marges et espacements des lignes augmentés, colonnes
+  élargies, erreurs coupées avec info-bulle.
+- **Barre latérale** : boutons de catégories plus hauts et arrondis.
+
 ## 0.0.10 — 26/12/2026
 
 ### Vue tableau Git : hauteur des lignes

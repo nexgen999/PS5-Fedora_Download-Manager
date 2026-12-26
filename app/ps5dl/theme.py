@@ -128,7 +128,7 @@ TERMINAL_CSS = """
   font-weight: 600;
 }
 .ps5-git-card {
-  padding: 14px;
+  padding: 16px;
 }
 .ps5-git-release {
   padding: 14px;
@@ -150,7 +150,8 @@ TERMINAL_CSS = """
   color: @error_color;
 }
 .ps5-git-side {
-  padding: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
   font-weight: 400;
 }
 .ps5-git-side.active {

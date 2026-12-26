@@ -6,6 +6,25 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.11 — 2026-12-26
+
+### Git repositories: airier and clearer interface
+
+- **Gap** between the category sidebar and the repository list: 18 px left
+  margin on the content, the sidebar no longer touches the separator.
+- **Tiles view**: at most 3 cards per row, 14 px spacing, larger cards
+  (280 px minimum) with icon, name, path, 2-line description, server,
+  category and language chips, release summary and a full-width Releases
+  button.
+- **List view**: each row is reorganised into readable columns: icon, name,
+  path, description, chips, then a right-aligned column for the latest
+  release, its date, release and asset counts, and finally the Releases
+  button, Edit and the menu. Larger margins and spacing, long texts
+  shortened with a tooltip.
+- **Table view**: larger row margins and spacing, wider columns, errors
+  shortened with a tooltip.
+- **Sidebar**: taller, rounded category buttons.
+
 ## 0.0.10 — 2026-12-26
 
 ### Git table view: row height
