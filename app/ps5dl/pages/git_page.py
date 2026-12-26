@@ -900,6 +900,7 @@ class RepoDetailPage(Adw.NavigationPage):
         self.readme_data: dict | None = None
         self.readme_error = ""
         self.readme_loading = True
+        self._preview_scheduled = False
         self._fill()
         self._load_readme()
 
@@ -1102,6 +1103,7 @@ class RepoDetailPage(Adw.NavigationPage):
                 open_uri=open_uri,
                 max_blocks=8,
                 fetch_images=True,
+                on_image_loaded=self._schedule_preview_refresh,
             ):
                 preview_box.append(preview_widget)
             readme_body.append(preview_box)
@@ -1132,6 +1134,17 @@ class RepoDetailPage(Adw.NavigationPage):
             GLib.idle_add(self._readme_done, data, "")
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _schedule_preview_refresh(self) -> None:
+        if getattr(self, "_preview_scheduled", False):
+            return
+        self._preview_scheduled = True
+        GLib.idle_add(self._refresh_preview)
+
+    def _refresh_preview(self) -> bool:
+        self._preview_scheduled = False
+        self._fill()
+        return False
 
     def _readme_done(self, data, error: str) -> bool:
         self.readme_loading = False
@@ -1241,6 +1254,9 @@ class RepoReadmePage(Adw.NavigationPage):
         self.page = page
         self.repo = dict(repo)
         self.readme = dict(readme)
+        self._body_scheduled = False
+        self.body_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        self.body_box.add_css_class("md-root")
         self.header_buttons = []
         if repo.get("url"):
             self.header_buttons.append(
@@ -1279,21 +1295,35 @@ class RepoReadmePage(Adw.NavigationPage):
             css_classes=["heading"],
         )
         readme_card.append(heading)
-        body_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
-        body_box.add_css_class("md-root")
-        for markdown_widget in _build_readme(
-            str(readme.get("text") or ""),
-            raw_base=str(readme.get("raw_base") or ""),
-            web_base=str(readme.get("web_base") or ""),
-            page_url=str(repo.get("url") or readme.get("url") or ""),
-            open_uri=open_uri,
-            fetch_images=True,
-        ):
-            body_box.append(markdown_widget)
-        readme_card.append(body_box)
+        self._rebuild_body()
+        readme_card.append(self.body_box)
         self.column.append(readme_card)
         self.scroller.set_child(self.column)
         self.set_child(self.scroller)
+
+    def _rebuild_body(self) -> None:
+        _clear(self.body_box)
+        for markdown_widget in _build_readme(
+            str(self.readme.get("text") or ""),
+            raw_base=str(self.readme.get("raw_base") or ""),
+            web_base=str(self.readme.get("web_base") or ""),
+            page_url=str(self.repo.get("url") or self.readme.get("url") or ""),
+            open_uri=open_uri,
+            fetch_images=True,
+            on_image_loaded=self._schedule_body_refresh,
+        ):
+            self.body_box.append(markdown_widget)
+
+    def _schedule_body_refresh(self) -> None:
+        if getattr(self, "_body_scheduled", False):
+            return
+        self._body_scheduled = True
+        GLib.idle_add(self._refresh_body)
+
+    def _refresh_body(self) -> bool:
+        self._body_scheduled = False
+        self._rebuild_body()
+        return False
 
 
 def _repo_icon_widget(page, repo: dict, small: bool = False) -> Gtk.Label:

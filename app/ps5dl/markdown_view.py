@@ -26,6 +26,7 @@ from . import net, paths  # noqa: E402
 
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
 MAX_IMAGE_WIDTH = 760
+ROW_MAX_WIDTH = 840
 _IMAGE_CACHE: dict[str, str] = {}
 _IMAGE_LOCK = threading.Lock()
 
@@ -361,89 +362,113 @@ def _fetch_image(url: str) -> str:
     return result
 
 
-def _swap_image(holder: Gtk.Widget, placeholder: Gtk.Widget, path: str, alt: str, link: str, ctx: dict) -> None:
-    pic = None
-    if path:
-        try:
-            texture = Gdk.Texture.new_from_filename(path)
-            width = int(texture.get_width())
-            height = int(texture.get_height())
-            if width > MAX_IMAGE_WIDTH:
-                height = max(1, round(height * MAX_IMAGE_WIDTH / width))
-                width = MAX_IMAGE_WIDTH
-            pic = Gtk.Picture.new_for_filename(path)
-            pic.set_content_fit(Gtk.ContentFit.CONTAIN)
-            pic.set_can_shrink(True)
-            pic.set_size_request(width, height)
-            pic.set_tooltip_text(alt or "")
-            pic.add_css_class("md-pic")
-        except Exception:  # noqa: BLE001
-            pic = None
-    if pic is None:
-        try:
-            placeholder.set_text(f"🖼 {alt}" + (" (image non chargée)" if not path else ""))
-        except Exception:  # noqa: BLE001
-            pass
-        return
-    opener = ctx.get("open_uri")
-    if link and opener is not None:
-        try:
-            gesture = Gtk.GestureClick(button=1)
-            gesture.connect("pressed", lambda *_a, u=link: opener(u))
-            pic.add_controller(gesture)
-        except Exception:  # noqa: BLE001
-            pass
+def _texture_size(path: str) -> tuple[int, int] | None:
     try:
-        holder.remove(placeholder)
-        holder.append(pic)
+        texture = Gdk.Texture.new_from_filename(path)
+        return int(texture.get_width()), int(texture.get_height())
     except Exception:  # noqa: BLE001
-        pass
+        return None
 
 
-def _image_widget(img: dict, ctx: dict) -> Gtk.Widget:
+def _image_item(img: dict, ctx: dict) -> tuple[Gtk.Widget, int | None]:
+    """Widget d'une image (ou texte de remplacement) + largeur connue."""
     alt = str(img.get("alt") or "image")
     link = str(img.get("link") or "")
     url = str(img.get("url") or "")
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    box.add_css_class("md-image-slot")
-    holder = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-    holder.set_halign(Gtk.Align.CENTER)
-    placeholder = Gtk.Label(label=f"🖼 {alt}", wrap=True, css_classes=["md-img-alt"])
-    placeholder.set_valign(Gtk.Align.CENTER)
-    placeholder.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-    placeholder.set_max_width_chars(48)
-    holder.append(placeholder)
     opener = ctx.get("open_uri")
-    if link and opener is not None:
-        try:
-            gesture = Gtk.GestureClick(button=1)
-            gesture.connect("pressed", lambda *_a, u=link: opener(u))
-            holder.add_controller(gesture)
-            placeholder.add_css_class("md-img-link")
-            placeholder.set_tooltip_text(link)
-        except Exception:  # noqa: BLE001
-            pass
-    box.append(holder)
-    if url.startswith(("http://", "https://")) and ctx.get("fetch_images", True):
-        with _IMAGE_LOCK:
-            cached = _IMAGE_CACHE.get(url)
-        if cached is None:
-            target = _cache_path(url)
-            cached = str(target) if target.is_file() and target.stat().st_size > 0 else None
-            if cached is None:
-                def worker(u: str = url) -> None:
-                    path = _fetch_image(u)
-                    GLib.idle_add(lambda: (_swap_image(holder, placeholder, path, alt, link, ctx), False)[1])
 
-                threading.Thread(target=worker, daemon=True).start()
-            else:
-                with _IMAGE_LOCK:
-                    _IMAGE_CACHE[url] = cached
-        if cached is not None and (not url or cached):
+    def wire(widget: Gtk.Widget) -> Gtk.Widget:
+        if link and opener is not None:
             try:
-                GLib.idle_add(lambda: (_swap_image(holder, placeholder, cached, alt, link, ctx), False)[1])
+                gesture = Gtk.GestureClick(button=1)
+                gesture.connect("pressed", lambda *_a, u=link: opener(u))
+                widget.add_controller(gesture)
+                widget.add_css_class("md-img-link")
+                widget.set_tooltip_text(link)
             except Exception:  # noqa: BLE001
                 pass
+        return widget
+
+    def placeholder(text: str) -> Gtk.Widget:
+        label = Gtk.Label(label=text, wrap=True)
+        label.add_css_class("md-img-alt")
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label.set_max_width_chars(40)
+        label.set_valign(Gtk.Align.CENTER)
+        return wire(label)
+
+    if not url.startswith(("http://", "https://")) or not ctx.get("fetch_images", True):
+        return placeholder(f"🖼 {alt}"), None
+
+    with _IMAGE_LOCK:
+        known = _IMAGE_CACHE.get(url)
+    if known is None:
+        target = _cache_path(url)
+        known = str(target) if target.is_file() and target.stat().st_size > 0 else None
+        if known is None:
+            # Téléchargement en arrière-plan ; la page est reconstruite ensuite
+            # avec les dimensions réelles (pas de widget remplacé à chaud).
+            def worker(u: str = url) -> None:
+                _fetch_image(u)
+                callback = ctx.get("on_image_loaded")
+                if callback is not None:
+                    try:
+                        GLib.idle_add(lambda cb=callback: (cb(), False)[1])
+                    except Exception:  # noqa: BLE001
+                        pass
+
+            threading.Thread(target=worker, daemon=True).start()
+            return placeholder(f"🖼 {alt}…"), 190
+        with _IMAGE_LOCK:
+            _IMAGE_CACHE[url] = known
+    if not known:
+        return placeholder(f"🖼 {alt} (image non chargée)"), None
+    size = _texture_size(known)
+    if not size:
+        return placeholder(f"🖼 {alt} (image non chargée)"), None
+    width, height = size
+    if width > MAX_IMAGE_WIDTH:
+        height = max(1, round(height * MAX_IMAGE_WIDTH / width))
+        width = MAX_IMAGE_WIDTH
+    try:
+        pic = Gtk.Picture.new_for_filename(known)
+        pic.set_content_fit(Gtk.ContentFit.CONTAIN)
+        pic.set_can_shrink(True)
+        pic.set_size_request(width, height)
+        pic.set_halign(Gtk.Align.CENTER)
+        pic.set_valign(Gtk.Align.CENTER)
+        pic.set_tooltip_text(link or alt or "")
+        pic.add_css_class("md-pic")
+        return wire(pic), width
+    except Exception:  # noqa: BLE001
+        return placeholder(f"🖼 {alt} (image non chargée)"), None
+
+
+def _images_box(images: list[dict], ctx: dict, center: bool) -> Gtk.Widget:
+    """Range les images en lignes de largeur raisonnable (badges côte à côte)."""
+    items = [_image_item(img, ctx) for img in images]
+    rows: list[list[Gtk.Widget]] = []
+    row: list[Gtk.Widget] = []
+    row_width = 0
+    for widget, width in items:
+        estimate = width if width else 170
+        if row and row_width + 8 + estimate > ROW_MAX_WIDTH:
+            rows.append(row)
+            row = []
+            row_width = 0
+        row.append(widget)
+        row_width += (8 if row_width else 0) + estimate
+    if row:
+        rows.append(row)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    box.add_css_class("md-images")
+    box.set_halign(Gtk.Align.CENTER if center else Gtk.Align.START)
+    for line in rows:
+        holder = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        holder.set_valign(Gtk.Align.START)
+        for widget in line:
+            holder.append(widget)
+        box.append(holder)
     return box
 
 
@@ -452,6 +477,8 @@ def _make_label(markup: str, ctx: dict, css: tuple[str, ...] = (), center: bool 
     label = Gtk.Label(label=markup, use_markup=True, xalign=0, wrap=True)
     label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
     label.set_selectable(True)
+    label.set_hexpand(True)
+    label.set_halign(Gtk.Align.FILL)
     label.set_justify(Gtk.Justification.CENTER if center else Gtk.Justification.LEFT)
     for name in ("md-body", *css):
         label.add_css_class(name)
@@ -476,17 +503,7 @@ def _para_widgets(text: str, ctx: dict, center: bool) -> list[Gtk.Widget]:
     markup, images = _inline(text, ctx)
     widgets: list[Gtk.Widget] = []
     if images:
-        flow = Gtk.FlowBox()
-        flow.set_selection_mode(Gtk.SelectionMode.NONE)
-        flow.set_homogeneous(False)
-        flow.set_max_children_per_line(8)
-        flow.set_column_spacing(10)
-        flow.set_row_spacing(6)
-        flow.set_halign(Gtk.Align.CENTER if center else Gtk.Align.START)
-        flow.add_css_class("md-images")
-        for img in images:
-            flow.append(_image_widget(img, ctx))
-        widgets.append(flow)
+        widgets.append(_images_box(images, ctx, center))
     visible = re.sub(r"<[^>]+>", "", markup).replace("\x00", "").replace("\xa0", " ").strip()
     if visible:
         lbl = _make_label(markup.strip(), ctx, center=center)
@@ -504,14 +521,13 @@ def _block_widgets(block: tuple, ctx: dict) -> list[Gtk.Widget]:
     if kind == "para":
         return _para_widgets(block[1], ctx, bool(block[2]))
     if kind == "code":
-        label = Gtk.Label(label=block[1], xalign=0, wrap=False)
+        label = Gtk.Label(label=block[1], xalign=0, wrap=True)
+        label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         label.set_selectable(True)
+        label.set_hexpand(True)
+        label.set_halign(Gtk.Align.FILL)
         label.add_css_class("md-code")
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        scroller.set_child(label)
-        scroller.add_css_class("md-code-wrap")
-        return [scroller]
+        return [label]
     if kind == "hr":
         sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         sep.add_css_class("md-hr")
@@ -519,17 +535,12 @@ def _block_widgets(block: tuple, ctx: dict) -> list[Gtk.Widget]:
     if kind == "quote":
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         box.add_css_class("md-quote")
+        box.set_hexpand(True)
+        box.set_halign(Gtk.Align.FILL)
         for child in block[1]:
             for widget in _block_widgets(child, ctx):
                 box.append(widget)
-        line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        line.add_css_class("md-quote-line")
-        line.append(box)
-        try:
-            box.set_hexpand(True)
-        except Exception:  # noqa: BLE001
-            pass
-        return [line]
+        return [box]
     if kind == "list":
         ordered = bool(block[1])
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -544,16 +555,11 @@ def _block_widgets(block: tuple, ctx: dict) -> list[Gtk.Widget]:
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
             content.set_hexpand(True)
             if images:
-                flow = Gtk.FlowBox()
-                flow.set_selection_mode(Gtk.SelectionMode.NONE)
-                flow.set_max_children_per_line(8)
-                flow.set_column_spacing(10)
-                for img in images:
-                    flow.append(_image_widget(img, ctx))
-                content.append(flow)
+                content.append(_images_box(images, ctx, False))
             if re.sub(r"<[^>]+>", "", markup).strip():
                 lbl = _make_label(markup.strip(), ctx)
                 lbl.set_hexpand(True)
+                lbl.set_halign(Gtk.Align.FILL)
                 content.append(lbl)
             row.append(content)
             box.append(row)
@@ -566,6 +572,7 @@ def _block_widgets(block: tuple, ctx: dict) -> list[Gtk.Widget]:
             markup, _images = _inline(title, ctx)
             cell = _make_label(markup, ctx, css=("md-th",))
             cell.set_hexpand(True)
+            cell.set_size_request(120, -1)
             grid.attach(cell, col, 0, 1, 1)
         for row_idx, row in enumerate(rows, start=1):
             for col in range(len(headers)):
@@ -574,11 +581,10 @@ def _block_widgets(block: tuple, ctx: dict) -> list[Gtk.Widget]:
                 cell = _make_label(markup, ctx, css=("md-td",))
                 cell.set_hexpand(True)
                 grid.attach(cell, col, row_idx, 1, 1)
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
-        scroller.set_child(grid)
-        scroller.add_css_class("md-table-wrap")
-        return [scroller]
+        grid.set_hexpand(True)
+        grid.set_halign(Gtk.Align.FILL)
+        grid.add_css_class("md-table-wrap")
+        return [grid]
     return []
 
 
@@ -591,14 +597,20 @@ def build_readme(
     open_uri=None,
     max_blocks: int = 0,
     fetch_images: bool = True,
+    on_image_loaded=None,
 ) -> list[Gtk.Widget]:
-    """Construit les widgets GTK d'un README Markdown."""
+    """Construit les widgets GTK d'un README Markdown.
+
+    ``on_image_loaded`` est appelé quand une image vient d'être téléchargée :
+    l'appelant reconstruit alors le rendu avec les images en cache.
+    """
     ctx = {
         "raw_base": raw_base,
         "web_base": web_base,
         "page_url": page_url,
         "open_uri": open_uri,
         "fetch_images": fetch_images,
+        "on_image_loaded": on_image_loaded,
     }
     blocks = parse_blocks(text)
     if max_blocks and max_blocks > 0:
