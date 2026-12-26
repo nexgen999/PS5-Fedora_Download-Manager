@@ -11,24 +11,49 @@
       "title": "Web page · Dashboard"
     },
     {
+      "source": "web-downloads-fr.png",
+      "output": "mockup-web-telechargements-fr.png",
+      "title": "Téléchargements"
+    },
+    {
+      "source": "web-downloads-en.png",
+      "output": "mockup-web-telechargements.png",
+      "title": "Downloads"
+    },
+    {
+      "source": "web-ftp-fr.png",
+      "output": "mockup-web-ftp.png",
+      "title": "FTP (deux volets)"
+    },
+    {
+      "source": "web-ftp-en.png",
+      "output": "mockup-web-ftp-en.png",
+      "title": "FTP (two panes)"
+    },
+    {
+      "source": "web-torrents-fr.png",
+      "output": "mockup-web-torrents.png",
+      "title": "Torrents"
+    },
+    {
+      "source": "web-torrents-en.png",
+      "output": "mockup-web-torrents-en.png",
+      "title": "Torrents"
+    },
+    {
       "source": "web-settings-fr.png",
       "output": "mockup-web-reglages.png",
-      "title": "Réglages"
+      "title": "Réglages par catégorie"
     },
     {
       "source": "web-settings-en.png",
       "output": "mockup-web-settings-en.png",
-      "title": "Settings"
+      "title": "Settings by category"
     },
     {
       "source": "web-terminal-en.png",
       "output": "mockup-web-terminal.png",
       "title": "Terminal"
-    },
-    {
-      "source": "web-downloads-en.png",
-      "output": "mockup-web-telechargements.png",
-      "title": "Téléchargements"
     },
     {
       "source": "web-actions-en.png",
@@ -64,46 +89,6 @@
       "source": "web-rtl-ar.png",
       "output": "mockup-web-rtl.png",
       "title": "Arabe (droite à gauche)"
-    },
-    {
-      "source": "gtk-accueil-fr.png",
-      "output": "mockup-accueil.png",
-      "title": "Accueil"
-    },
-    {
-      "source": "gtk-accueil-en.png",
-      "output": "mockup-accueil-en.png",
-      "title": "Home"
-    },
-    {
-      "source": "gtk-terminal-fr.png",
-      "output": "mockup-terminal.png",
-      "title": "Terminal (page pleine)"
-    },
-    {
-      "source": "gtk-terminal-en.png",
-      "output": "mockup-terminal-en.png",
-      "title": "Terminal (full page)"
-    },
-    {
-      "source": "gtk-telechargements-fr.png",
-      "output": "mockup-telechargements.png",
-      "title": "Téléchargements"
-    },
-    {
-      "source": "gtk-telechargements-en.png",
-      "output": "mockup-telechargements-en.png",
-      "title": "Downloads"
-    },
-    {
-      "source": "gtk-changelog-fr.png",
-      "output": "mockup-changelog.png",
-      "title": "Notes de version"
-    },
-    {
-      "source": "gtk-changelog-en.png",
-      "output": "mockup-changelog-en.png",
-      "title": "Release notes"
     }
   ]
 }

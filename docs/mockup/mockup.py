@@ -5,9 +5,9 @@ Outil de développement seulement (Pillow requis). Les captures réelles sont
 faites avec l'application ouverte, puis encadrées ici.
 
 Usage :
-  python3 docs/mockup/mockup.py frame docs/screenshots/accueil.png docs/screenshots/mockup-accueil.png --title "Accueil"
+  python3 docs/mockup/mockup.py frame docs/screenshots/web-dashboard-fr.png docs/screenshots/mockup-web.png --title "Tableau de bord"
   python3 docs/mockup/mockup.py batch docs/screenshots --out docs/screenshots
-  python3 docs/mockup/mockup.py placeholder docs/screenshots/mockup-accueil.png --title "Accueil"
+  python3 docs/mockup/mockup.py placeholder docs/screenshots/mockup-web.png --title "Tableau de bord"
 
 « frame » ajoute un cadre d'écran, une ombre et une légende à une vraie capture.
 « batch » encadre seulement les captures listées dans le manifeste

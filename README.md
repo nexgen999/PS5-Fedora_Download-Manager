@@ -61,13 +61,17 @@ Fonctions propres à l'application :
   <img src="docs/screenshots/mockup-web.png" width="820" alt="Page web · Tableau de bord">
 </p>
 
-| Réglages | Terminal |
+| Téléchargements | FTP (deux volets) |
 | --- | --- |
-| ![Réglages](docs/screenshots/mockup-web-reglages.png) | ![Terminal](docs/screenshots/mockup-web-terminal.png) |
+| ![Téléchargements](docs/screenshots/mockup-web-telechargements-fr.png) | ![FTP](docs/screenshots/mockup-web-ftp.png) |
 
-| Téléchargements | Actions |
+| Réglages par catégorie | Torrents |
 | --- | --- |
-| ![Téléchargements](docs/screenshots/mockup-web-telechargements.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
+| ![Réglages](docs/screenshots/mockup-web-reglages.png) | ![Torrents](docs/screenshots/mockup-web-torrents.png) |
+
+| Terminal | Actions |
+| --- | --- |
+| ![Terminal](docs/screenshots/mockup-web-terminal.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
 
 | Mises à jour | Connexion |
 | --- | --- |
@@ -81,22 +85,9 @@ Fonctions propres à l'application :
 | --- | --- |
 | ![Mode sombre](docs/screenshots/mockup-web-sombre.png) | ![Arabe](docs/screenshots/mockup-web-rtl.png) |
 
-### Fenêtre GTK de l'application (captures réelles)
+### Fenêtre GTK
 
-<p align="center">
-  <img src="docs/screenshots/mockup-accueil.png" width="820" alt="Accueil">
-</p>
-
-| Téléchargements | Terminal (page pleine) |
-| --- | --- |
-| ![Téléchargements](docs/screenshots/mockup-telechargements.png) | ![Terminal](docs/screenshots/mockup-terminal.png) |
-
-<p align="center">
-  <img src="docs/screenshots/mockup-changelog.png" width="820" alt="Notes de version">
-</p>
-
-Capture d'écran du gestionnaire de téléchargements : voir
-[`docs/fr/guide.md`](docs/fr/guide.md).
+Les captures de la fenêtre GTK seront refaites sur Fedora avec la nouvelle interface (tableau des téléchargements, FTP, torrents). Voir aussi le guide [`docs/fr/guide.md`](docs/fr/guide.md).
 
 ## Installation
 

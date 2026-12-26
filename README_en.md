@@ -60,13 +60,17 @@ App-specific features:
   <img src="docs/screenshots/mockup-web-en.png" width="820" alt="Web page · Dashboard">
 </p>
 
-| Settings | Terminal |
+| Downloads | FTP (two panes) |
 | --- | --- |
-| ![Settings](docs/screenshots/mockup-web-settings-en.png) | ![Terminal](docs/screenshots/mockup-web-terminal.png) |
+| ![Downloads](docs/screenshots/mockup-web-telechargements.png) | ![FTP](docs/screenshots/mockup-web-ftp-en.png) |
 
-| Downloads | Actions |
+| Settings by category | Torrents |
 | --- | --- |
-| ![Downloads](docs/screenshots/mockup-web-telechargements.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
+| ![Settings](docs/screenshots/mockup-web-settings-en.png) | ![Torrents](docs/screenshots/mockup-web-torrents-en.png) |
+
+| Terminal | Actions |
+| --- | --- |
+| ![Terminal](docs/screenshots/mockup-web-terminal.png) | ![Actions](docs/screenshots/mockup-web-actions.png) |
 
 | Updates | Log in |
 | --- | --- |
@@ -80,19 +84,9 @@ App-specific features:
 | --- | --- |
 | ![Dark mode](docs/screenshots/mockup-web-sombre.png) | ![Arabic](docs/screenshots/mockup-web-rtl.png) |
 
-### GTK window of the application (real screenshots)
+### GTK window
 
-<p align="center">
-  <img src="docs/screenshots/mockup-accueil-en.png" width="820" alt="Home">
-</p>
-
-| Downloads | Terminal (full page) |
-| --- | --- |
-| ![Downloads](docs/screenshots/mockup-telechargements-en.png) | ![Terminal](docs/screenshots/mockup-terminal-en.png) |
-
-<p align="center">
-  <img src="docs/screenshots/mockup-changelog-en.png" width="820" alt="Release notes">
-</p>
+The GTK window screenshots will be retaken on Fedora with the new interface (download table, FTP, torrents). See also the guide [`docs/en/guide.md`](docs/en/guide.md).
 
 ## Installation
 
