@@ -31,15 +31,27 @@ web, désinstallation et paquets.
 
 Fonctions propres à l'application :
 
-- **Téléchargements** : ajouter une adresse `http://`, `https://` ou `ftp://`,
-  voir la progression, pause, reprise (HTTP `Range`), annuler, retirer, ouvrir
-  le dossier.
+- **Téléchargements** : tableau avec icône, progression, taille, vitesse et
+  boutons Démarrer / Arrêter / Effacer ; panneau de statistiques (vitesse
+  totale, actifs, terminés, reçus, taille restante).
 - **Téléchargements simultanés** : de 1 à 5 fichiers en même temps.
 - **Limite de vitesse** (Ko/s) et **reprise automatique** des téléchargements
   non terminés au démarrage.
 - **Dossier de destination** modifiable dans les Réglages.
 - **Notifications** de bureau à la fin d'un téléchargement.
 - **Historique** : page dédiée, conservée entre deux lancements.
+- **FTP** : onglet dédié avec gestionnaire de sites et vue en deux volets
+  (dossiers locaux à gauche, serveur à droite), envoi et téléchargement,
+  dossiers, suppression. Les adresses `ftp://` directes marchent toujours.
+- **Torrents** : onglet dédié avec tableau, liens magnet et fichiers
+  `.torrent` (libtorrent), pause, reprise, retrait.
+- **Vidéo et streaming** : YouTube et tous les sites gérés par **yt-dlp**,
+  choix de la qualité vidéo (4K à 360p) et de l'audio (MP3, FLAC, M4A),
+  conversion MP4 avec **ffmpeg**.
+- **Hébergeurs** : gofile.io, mediafire.com, akirabox.com, vikingfile.com,
+  mega.nz (avec `megatools`).
+- **Réglages par catégorie** : application, HTTP, FTP, torrents, vidéo,
+  contrôle web.
 
 ## Captures d'écran
 
@@ -119,8 +131,8 @@ téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
 
 - **Titre et icône** de l'app toujours en haut au centre.
 - En haut à droite : **version**, **bouton de mise à jour**, **icône terminal**.
-- **Barre latérale** avec « Accueil » en premier, puis **Téléchargements** et
-  **Historique**.
+- **Barre latérale** avec « Accueil » en premier, puis **Téléchargements**,
+  **FTP**, **Torrents** et **Historique**.
 - **Accueil à 3 onglets** : Informations, Mises à jour, Réglages.
 - **Terminal en page pleine**, **notes de version en plein écran**, **barre de
   progression** toujours disponible.
@@ -129,8 +141,9 @@ téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
   arabe, turc, arabe du Maroc. Popup bilingue au premier lancement seulement.
 - **Mise à jour automatique** depuis GitHub Releases (repli sur `version.txt`).
 - **Contrôle web** sur le réseau local, port **8787** par défaut (style
-  Synology / macOS, utilisable sur tablette) : réglages, actions,
-  téléchargements, terminal, mises à jour, compte facultatif.
+  Synology / macOS, utilisable sur tablette) : réglages par catégorie,
+  téléchargements en tableau, FTP en deux volets, torrents, actions, terminal,
+  mises à jour, compte facultatif.
 - **Désinstallation** dans l'application, avec confirmation.
 
 ## Prérequis
@@ -138,6 +151,9 @@ téléchargements (`~/Downloads/ps5-download-manager`) sont conservés.
 - Fedora 41 ou plus récent (bureau GNOME / GTK 4).
 - Python 3.10+, PyGObject, GTK 4, Libadwaita (installés automatiquement).
 - `xdg-utils` pour ouvrir les dossiers et les liens.
+- Facultatifs, selon l'usage : `yt-dlp` et `ffmpeg` (vidéo et audio),
+  `python3-libtorrent` (torrents), `megatools` (mega.nz) :
+  `sudo dnf install yt-dlp ffmpeg python3-libtorrent megatools`.
 
 ## Tableau des ports web
 

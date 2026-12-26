@@ -267,3 +267,85 @@ Les fichiers de l'application sont supprimés. Les réglages
 ## 13. Licence
 
 GPL-3.0-or-later. Voir [LICENSE](../../LICENSE).
+
+## Gestionnaire complet : tableau, FTP, torrents, vidéo et hébergeurs
+
+### Tableau des téléchargements
+
+La page **Téléchargements** affiche un tableau : icône, nom, état, barre de
+progression avec taille reçue / totale, vitesse et boutons **Démarrer**
+(▶), **Arrêter** (⏸ / ⏹) et **Effacer** (🗑). En haut, un panneau résume la
+vitesse totale, les téléchargements actifs, les terminés, les données reçues
+et la taille restante. Le sélecteur de type permet de forcer une vidéo
+(meilleure, 1080p, 720p, 480p) ou un audio (MP3, FLAC) ; en « Automatique »,
+l'application reconnaît seule une vidéo, une adresse FTP ou une page
+d'hébergeur.
+
+### FTP
+
+L'onglet **FTP** contient un gestionnaire de sites : **Nouveau site** demande
+un nom, le serveur, le port, l'utilisateur, le mot de passe, le chiffrement
+FTPS, le mode passif et le dossier distant de départ. Les mots de passe sont
+enregistrés dans `~/.local/state/ps5-download-manager/ftp_sites.json`
+(permissions 600) et ne sont jamais renvoyés à la page web.
+
+Sous le gestionnaire, la vue en deux volets montre les dossiers **locaux** à
+gauche et les dossiers **distants** à droite :
+
+- double-clique un dossier pour l'ouvrir, flèche ↑ pour remonter ;
+- sélectionne un fichier local puis **Envoyer** (→) pour l'envoyer sur le
+  serveur ;
+- sélectionne un fichier distant puis **Télécharger** (←) pour l'ajouter au
+  gestionnaire de téléchargements (onglet Téléchargements) ;
+- **Nouveau dossier** et **Supprimer** agissent sur le volet concerné.
+
+Les adresses `ftp://` directes restent acceptées dans le champ d'ajout des
+téléchargements.
+
+### Torrents
+
+L'onglet **Torrents** accepte un lien `magnet:?xt=…` ou un fichier `.torrent`
+(saisis son chemin ou utilise le bouton **Parcourir**). Le tableau montre le
+nom, la progression, la taille, la vitesse et des boutons pause / reprise /
+retrait. Le moteur est **libtorrent** (`sudo dnf install python3-libtorrent`) ;
+sans lui, la page indique la commande à lancer. Les torrents sont relancés au
+démarrage suivant.
+
+### Vidéo et streaming
+
+Colle une adresse YouTube ou d'un autre site géré par yt-dlp, puis choisis le
+type dans le sélecteur (Vidéo, 1080p, 720p, 480p, Audio MP3, Audio FLAC), ou
+laisse « Automatique » : l'application reconnaît le site. Les formats et la
+conversion passent par **ffmpeg** :
+
+```bash
+sudo dnf install yt-dlp ffmpeg
+```
+
+Les réglages **Vidéo / Streaming** fixent la qualité par défaut, le format
+audio (MP3, FLAC, M4A) et la conversion en MP4.
+
+### Hébergeurs de fichiers
+
+Les pages de partage suivantes sont résolues automatiquement avant le
+téléchargement :
+
+| Site | Méthode |
+| --- | --- |
+| gofile.io | API Gofile (compte invité, ou jeton Premium dans Réglages → HTTP) |
+| mediafire.com | bouton de téléchargement de la page |
+| akirabox.com | API publique `/api/files` |
+| vikingfile.com | lien direct de la page `/f/…` |
+| mega.nz | commande `megadl` (paquet `megatools`) |
+
+```bash
+sudo dnf install megatools
+```
+
+### Réglages par catégorie
+
+Les réglages sont séparés en sections : **Application** (dossier, simultanés,
+limite de vitesse, reprise, notifications), **HTTP** (User-Agent, nouveaux
+essais, jeton Gofile), **FTP** (mode passif, délai), **Torrents** (port,
+partage, pairs), **Vidéo / Streaming** (qualité, audio, MP4) et **Contrôle
+web**. Chaque catégorie apparaît dans la fenêtre et dans la page web.

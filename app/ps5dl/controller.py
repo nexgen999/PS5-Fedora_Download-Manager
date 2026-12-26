@@ -50,6 +50,8 @@ class Controller:
         self.update: dict[str, Any] = {"status": "idle", "info": None, "available": False, "message": ""}
         self.restart_requested = False
         self.uninstalled = False
+        self.ftp = None
+        self.torrents = None
         self.downloads = DownloadManager(
             paths.DOWNLOADS_DIR,
             history_file=paths.DOWNLOADS_HISTORY,
@@ -311,6 +313,8 @@ class Controller:
                 extra = self._state_provider() or {}
             except Exception:  # noqa: BLE001
                 extra = {}
+            if isinstance(extra.get("top"), dict):
+                data.update(extra["top"])
             data["app_state"] = extra.get("state", extra)
         return data
 

@@ -142,6 +142,11 @@ class DownloadManagerApplication(Adw.Application):
                 self.controller.downloads.cancel_all()
             except Exception:  # noqa: BLE001
                 pass
+            try:
+                if self.controller.torrents is not None:
+                    self.controller.torrents.shutdown()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def main(initial_page: str | None = None, remaining: list[str] | None = None) -> int:

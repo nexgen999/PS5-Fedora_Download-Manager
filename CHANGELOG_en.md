@@ -46,3 +46,52 @@ PS5 Fedora base.
 - One-line install, noarch RPM package, light AppImage, archive.
 - GitHub Actions workflow: archive, RPM, AppImage, SHA256 sums, README version
   badge, GitHub release.
+
+### Table, statistics and fix
+
+- **Fix**: the "Open folder" button in the window opens the configured folder
+  (no longer the default folder). More reliable opening (`Gio.AppInfo`, then
+  `xdg-open`).
+- Downloads shown as a **table**: icon, name, status, progress, size, speed,
+  Start / Stop / Delete buttons.
+- **Information panel**: total speed, active, finished, received data, remaining
+  size.
+- Type choice on add: automatic, video (best, 1080p, 720p, 480p), MP3 or FLAC
+  audio.
+- **Web page**: download table, statistics, type choice, bulk actions,
+  settings grouped by category.
+
+### FTP
+
+- **FTP tab** with a site manager (name, server, port, user, password, FTPS,
+  passive mode, starting folder); passwords stored in
+  `~/.local/state/ps5-download-manager/ftp_sites.json` (mode 600).
+- **Two-pane view**: local folders on the left, remote folders on the right;
+  navigation, new folder, delete, upload and download.
+- Direct `ftp://` addresses still go through the download manager.
+
+### Torrents
+
+- **Torrents tab**: magnet links, `.torrent` files, table (name, progress,
+  size, speed), pause, resume, remove, statistics.
+- Optional **libtorrent** engine (`python3-libtorrent`); torrents are saved and
+  started again at launch.
+
+### Video and streaming
+
+- **YouTube** and video sites through **yt-dlp** (4K to 360p quality, audio
+  only MP3 / FLAC / M4A).
+- **MP4** conversion with **ffmpeg** when needed.
+
+### File hosts
+
+- Pages from **gofile.io**, **mediafire.com**, **akirabox.com**,
+  **vikingfile.com** and **mega.nz** (`megatools`) are resolved before
+  download.
+- Optional Gofile token in HTTP settings.
+
+### Settings by category
+
+- New sections: **HTTP** (User-Agent, retries, Gofile token), **FTP** (passive
+  mode, timeout), **Torrents** (port, sharing, peers), **Video** (quality,
+  audio format, MP4 conversion).

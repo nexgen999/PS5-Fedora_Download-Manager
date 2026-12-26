@@ -17,7 +17,19 @@ Routes JSON (/api/...) :
   POST /api/command         {"command"}  /  POST /api/command/stop
   GET  /api/logs?since=N    /  POST /api/logs/clear
   POST /api/update/check    /  POST /api/update/install
-  POST /api/downloads/add   {"url"}  /  pause, resume, cancel, remove, clear
+  POST /api/downloads/add   {"url", "kind", "quality", "audio_format"}
+  POST /api/downloads/<pause|resume|cancel|remove|clear>   {"id"}
+  GET  /api/statuses        état des moteurs (yt-dlp, ffmpeg, libtorrent)
+  POST /api/torrents/add    {"magnet"} ou {"path"} ou {"data"} (base64)
+  POST /api/torrents/<pause|resume|remove>   {"id"}
+  GET  /api/ftp/sites       liste des sites (mots de passe masqués)
+  POST /api/ftp/sites       {"action": "save"|"delete", ...}
+  POST /api/ftp/local       {"path"}  /  POST /api/ftp/list  {"site_id", "path"}
+  POST /api/ftp/mkdir       {"site_id", "path"}
+  POST /api/ftp/delete      {"site_id", "path", "is_dir"}
+  POST /api/ftp/rename      {"site_id", "old", "new"}
+  POST /api/ftp/download    {"site_id", "path"}  (ajoute au gestionnaire)
+  POST /api/ftp/upload      {"site_id", "local", "remote_dir"}
   POST /api/uninstall
 """
 
@@ -55,7 +67,11 @@ def _translate_choice_label(label: str) -> str:
 
 def translated_schema(controller) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
-    for entry in controller.schema():
+    order = {key: index for index, (key, _label) in enumerate(controller.sections())}
+    schema = sorted(
+        controller.schema(), key=lambda entry: order.get(str(entry.get("section", "")), 999)
+    )
+    for entry in schema:
         item = dict(entry)
         item["title"] = i18n.T(str(entry.get("title", "")))
         item["subtitle"] = i18n.T(str(entry.get("subtitle", "")))
@@ -356,8 +372,102 @@ class Handler(BaseHTTPRequestHandler):
             controller.install_update_async()
             return 200, {"ok": True}
         if path == "/api/downloads/add" and method == "POST":
-            item = controller.downloads.add(str(body.get("url") or ""))
+            item = controller.downloads.add(
+                str(body.get("url") or ""),
+                kind=body.get("kind") or None,
+                quality=body.get("quality") or None,
+                audio_format=body.get("audio_format") or None,
+            )
             return 200, {"ok": True, "item": item.to_dict()}
+        if path == "/api/torrents/add" and method == "POST":
+            from . import torrents as torrents_mod
+
+            if controller.torrents is None:
+                raise ValueError("Gestionnaire de torrents indisponible")
+            try:
+                if body.get("magnet"):
+                    info_hash = controller.torrents.add_magnet(str(body["magnet"]))
+                elif body.get("path"):
+                    info_hash = controller.torrents.add_file(str(body["path"]))
+                elif body.get("data"):
+                    info_hash = controller.torrents.add_bytes(torrents_mod.decode_upload(str(body["data"])))
+                else:
+                    raise ValueError("Lien magnet ou fichier .torrent attendu")
+            except torrents_mod.TorrentError as exc:
+                raise ValueError(str(exc)) from exc
+            return 200, {"ok": True, "id": info_hash}
+        if path.startswith("/api/torrents/") and method == "POST":
+            from . import torrents as torrents_mod
+
+            action = path.rsplit("/", 1)[-1]
+            if controller.torrents is None:
+                raise ValueError("Gestionnaire de torrents indisponible")
+            if action == "remove_all":
+                return 200, {"ok": True, "done": controller.torrents.remove_all()}
+            info_hash = str(body.get("id") or "")
+            try:
+                if action == "pause":
+                    done = controller.torrents.pause(info_hash)
+                elif action == "resume":
+                    done = controller.torrents.resume(info_hash)
+                elif action == "remove":
+                    done = controller.torrents.remove(info_hash, delete_files=bool(body.get("delete_files")))
+                else:
+                    return 404, {"ok": False, "error": "route inconnue"}
+            except torrents_mod.TorrentError as exc:
+                raise ValueError(str(exc)) from exc
+            return 200, {"ok": True, "done": done}
+        if path.startswith("/api/ftp/") and method in ("GET", "POST"):
+            from . import ftp as ftp_mod
+
+            if controller.ftp is None:
+                raise ValueError("Gestionnaire FTP indisponible")
+            manager = controller.ftp
+            if path == "/api/ftp/sites" and method == "GET":
+                return 200, {"ok": True, "sites": manager.sites(mask=True)}
+            if path == "/api/ftp/sites" and method == "POST":
+                try:
+                    if str(body.get("action") or "") == "delete":
+                        done = manager.delete_site(str(body.get("id") or ""))
+                        return 200, {"ok": True, "done": done}
+                    saved = manager.save_site(body)
+                    saved["password"] = ""
+                    saved["has_password"] = True
+                    return 200, {"ok": True, "site": saved}
+                except ftp_mod.FtpError as exc:
+                    raise ValueError(str(exc)) from exc
+            try:
+                if path == "/api/ftp/local" and method == "POST":
+                    return 200, {"ok": True, **manager.list_local(body.get("path") or None)}
+                if path == "/api/ftp/list" and method == "POST":
+                    return 200, {"ok": True, **manager.list_remote(str(body.get("site_id") or ""), body.get("path"))}
+                if path == "/api/ftp/mkdir" and method == "POST":
+                    created = manager.mkdir_remote(str(body.get("site_id") or ""), str(body.get("path") or ""))
+                    return 200, {"ok": True, "path": created}
+                if path == "/api/ftp/delete" and method == "POST":
+                    done = manager.delete_remote(
+                        str(body.get("site_id") or ""), str(body.get("path") or ""), bool(body.get("is_dir"))
+                    )
+                    return 200, {"ok": True, "done": done}
+                if path == "/api/ftp/rename" and method == "POST":
+                    renamed = manager.rename_remote(
+                        str(body.get("site_id") or ""), str(body.get("old") or ""), str(body.get("new") or "")
+                    )
+                    return 200, {"ok": True, "path": renamed}
+                if path == "/api/ftp/download" and method == "POST":
+                    spec = manager.download_spec(str(body.get("site_id") or ""), str(body.get("path") or ""))
+                    item = controller.downloads.add(spec["url"], name=spec["name"], kind="ftp")
+                    return 200, {"ok": True, "item": item.to_dict()}
+                if path == "/api/ftp/upload" and method == "POST":
+                    target = manager.upload(
+                        str(body.get("site_id") or ""),
+                        str(body.get("local") or ""),
+                        str(body.get("remote_dir") or "/"),
+                    )
+                    return 200, {"ok": True, "path": target}
+            except ftp_mod.FtpError as exc:
+                raise ValueError(str(exc)) from exc
+            return 404, {"ok": False, "error": "route inconnue"}
         if path.startswith("/api/downloads/") and method == "POST":
             action = path.rsplit("/", 1)[-1]
             if action == "clear":

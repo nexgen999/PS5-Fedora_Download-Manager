@@ -1,9 +1,11 @@
 """Partie propre à PS5 Fedora - Download Manager.
 
-Réglages de l'application (section « application »), actions et état. Le
-moteur de téléchargement est celui de la base (``downloads.py``) ; ce module
-lui donne le dossier de destination, le nombre de téléchargements simultanés,
-la limite de débit, la reprise automatique et les notifications.
+Réglages de l'application répartis par catégorie (application, HTTP, FTP,
+torrents, vidéo), actions et état. Le moteur de téléchargement est celui de la
+base (``downloads.py``) ; ce module lui donne le dossier de destination, le
+nombre de téléchargements simultanés, la limite de débit, la reprise
+automatique, les notifications, les réglages HTTP / vidéo et branche les
+gestionnaires FTP (``ftp.py``) et torrents (``torrents.py``).
 """
 
 from __future__ import annotations
@@ -11,9 +13,10 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from . import i18n, paths
+from . import ftp, i18n, paths, torrents, video
 
 DL_SCHEMA = [
+    # ------------------------------------------------------------- application
     {
         "key": "dl_folder",
         "type": "string",
@@ -60,6 +63,116 @@ DL_SCHEMA = [
         "subtitle": "dl.setting.notifications.sub",
         "apply": "none",
     },
+    # -------------------------------------------------------------------- HTTP
+    {
+        "key": "dl_http_user_agent",
+        "type": "string",
+        "section": "http",
+        "title": "dl.http.user_agent",
+        "subtitle": "dl.http.user_agent.sub",
+        "apply": "downloads",
+    },
+    {
+        "key": "dl_http_retries",
+        "type": "int",
+        "section": "http",
+        "title": "dl.http.retries",
+        "subtitle": "dl.http.retries.sub",
+        "min": 0,
+        "max": 10,
+        "step": 1,
+        "apply": "downloads",
+    },
+    {
+        "key": "dl_gofile_token",
+        "type": "string",
+        "section": "http",
+        "title": "dl.http.gofile_token",
+        "subtitle": "dl.http.gofile_token.sub",
+        "apply": "downloads",
+    },
+    # --------------------------------------------------------------------- FTP
+    {
+        "key": "dl_ftp_passive",
+        "type": "bool",
+        "section": "ftp",
+        "title": "dl.ftp.passive",
+        "subtitle": "dl.ftp.passive.sub",
+        "apply": "ftp",
+    },
+    {
+        "key": "dl_ftp_timeout",
+        "type": "int",
+        "section": "ftp",
+        "title": "dl.ftp.timeout",
+        "subtitle": "dl.ftp.timeout.sub",
+        "min": 5,
+        "max": 300,
+        "step": 5,
+        "apply": "ftp",
+    },
+    # ----------------------------------------------------------------- torrent
+    {
+        "key": "dl_torrent_port",
+        "type": "int",
+        "section": "torrent",
+        "title": "dl.torrent.port",
+        "subtitle": "dl.torrent.port.sub",
+        "min": 1024,
+        "max": 65535,
+        "step": 1,
+        "apply": "torrent",
+    },
+    {
+        "key": "dl_torrent_seed",
+        "type": "bool",
+        "section": "torrent",
+        "title": "dl.torrent.seed",
+        "subtitle": "dl.torrent.seed.sub",
+        "apply": "torrent",
+    },
+    {
+        "key": "dl_torrent_peers",
+        "type": "int",
+        "section": "torrent",
+        "title": "dl.torrent.peers",
+        "subtitle": "dl.torrent.peers.sub",
+        "min": 10,
+        "max": 500,
+        "step": 10,
+        "apply": "torrent",
+    },
+    # ------------------------------------------------------------------- vidéo
+    {
+        "key": "dl_video_quality",
+        "type": "choice",
+        "section": "video",
+        "title": "dl.video.quality",
+        "subtitle": "dl.video.quality.sub",
+        "choices": list(video.QUALITY_CHOICES),
+        "apply": "downloads",
+    },
+    {
+        "key": "dl_video_audio",
+        "type": "choice",
+        "section": "video",
+        "title": "dl.video.audio",
+        "subtitle": "dl.video.audio.sub",
+        "choices": [
+            ("mp3", "dl.video.audio.mp3"),
+            ("flac", "dl.video.audio.flac"),
+            ("m4a", "dl.video.audio.m4a"),
+        ],
+        "apply": "downloads",
+    },
+    {
+        "key": "dl_video_mp4",
+        "type": "bool",
+        "section": "video",
+        "title": "dl.video.mp4",
+        "subtitle": "dl.video.mp4.sub",
+        "apply": "downloads",
+    },
 ]
 
 DL_DEFAULTS = {
@@ -68,6 +181,17 @@ DL_DEFAULTS = {
     "dl_speed_limit": 0,
     "dl_auto_resume": True,
     "dl_notifications": True,
+    "dl_http_user_agent": "",
+    "dl_http_retries": 2,
+    "dl_gofile_token": "",
+    "dl_ftp_passive": True,
+    "dl_ftp_timeout": 30,
+    "dl_torrent_port": 6881,
+    "dl_torrent_seed": False,
+    "dl_torrent_peers": 100,
+    "dl_video_quality": "best",
+    "dl_video_audio": "mp3",
+    "dl_video_mp4": True,
 }
 
 
@@ -114,19 +238,57 @@ def _open_folder(folder: Path) -> None:
 
 
 def apply_settings(controller) -> None:
-    """Pousse les réglages de l'app vers le gestionnaire de téléchargements."""
+    """Pousse les réglages de l'app vers les gestionnaires (téléchargements, FTP, torrents)."""
     folder = download_folder(controller)
+    config = controller.config
     controller.downloads.configure(
         directory=folder,
-        max_parallel=int(controller.config.get("dl_simultaneous") or 1),
-        speed_limit_kbps=int(controller.config.get("dl_speed_limit") or 0),
+        max_parallel=int(config.get("dl_simultaneous") or 1),
+        speed_limit_kbps=int(config.get("dl_speed_limit") or 0),
+        user_agent=str(config.get("dl_http_user_agent") or ""),
+        retries=int(config.get("dl_http_retries") or 0),
+        gofile_token=str(config.get("dl_gofile_token") or ""),
+        video_quality=str(config.get("dl_video_quality") or "best"),
+        video_audio_format=str(config.get("dl_video_audio") or "mp3"),
+        video_convert_mp4=bool(config.get("dl_video_mp4")),
     )
+    if controller.ftp is not None:
+        controller.ftp.configure(
+            directory=controller.downloads.directory,
+            passive=bool(config.get("dl_ftp_passive")),
+            timeout=int(config.get("dl_ftp_timeout") or 30),
+        )
+    if controller.torrents is not None:
+        controller.torrents.configure(
+            directory=controller.downloads.directory,
+            seed=bool(config.get("dl_torrent_seed")),
+            port=int(config.get("dl_torrent_port") or 6881),
+            max_peers=int(config.get("dl_torrent_peers") or 100),
+        )
 
 
 def register(controller) -> None:
     """Inscrit les actions, l'état et le comportement propres à l'application."""
     downloads = controller.downloads
     downloads.on_done = lambda item: _notify_done(controller, item)
+
+    controller.ftp = ftp.FtpManager(
+        downloads.directory,
+        sites_file=paths.STATE_HOME / "ftp_sites.json",
+        on_change=lambda: controller.emit("ftp", None),
+        passive=bool(controller.config.get("dl_ftp_passive")),
+        timeout=int(controller.config.get("dl_ftp_timeout") or 30),
+    )
+    controller.torrents = torrents.TorrentManager(
+        downloads.directory,
+        state_file=paths.STATE_HOME / "torrents.json",
+        on_change=lambda: controller.emit("torrents", None),
+        on_log=controller.log,
+        seed=bool(controller.config.get("dl_torrent_seed")),
+        port=int(controller.config.get("dl_torrent_port") or 6881),
+        max_peers=int(controller.config.get("dl_torrent_peers") or 100),
+        restore=bool(controller.config.get("dl_auto_resume")),
+    )
     apply_settings(controller)
 
     def _on_event(kind, payload) -> None:
@@ -171,7 +333,22 @@ def register(controller) -> None:
 
     def state() -> dict:
         items = downloads.to_list()
-        return {
+        stats = downloads.stats()
+        torrent_stats = controller.torrents.stats() if controller.torrents is not None else {}
+        top = {
+            "downloads": items,
+            "download_stats": stats,
+            "torrents": controller.torrents.to_list() if controller.torrents is not None else [],
+            "torrent_stats": torrent_stats,
+            "ftp_sites": controller.ftp.sites() if controller.ftp is not None else [],
+            "capabilities": {
+                "yt_dlp": video.available(),
+                "yt_dlp_version": video.version(),
+                "ffmpeg": video.ffmpeg_available(),
+                "libtorrent": torrents.available(),
+            },
+        }
+        summary = {
             "folder": str(downloads.directory),
             "active": sum(1 for i in items if i.get("status") in ("queued", "running")),
             "done": sum(1 for i in items if i.get("status") == "done"),
@@ -179,6 +356,9 @@ def register(controller) -> None:
             "history": len(downloads.history_list()),
             "parallel": downloads.max_parallel,
             "speed_limit": downloads.speed_limit_kbps,
+            "torrents": torrent_stats.get("total", 0),
+            "ftp_sites": len(top["ftp_sites"]),
         }
+        return {"state": summary, "top": top}
 
     controller.register_state(state)

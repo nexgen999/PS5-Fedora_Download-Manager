@@ -30,14 +30,27 @@ updates, 13 languages, web control, uninstall and packages.
 
 App-specific features:
 
-- **Downloads**: add an `http://`, `https://` or `ftp://` address, watch the
-  progress, pause, resume (HTTP `Range`), cancel, remove, open the folder.
+- **Downloads**: table with icon, progress, size, speed and Start / Stop /
+  Delete buttons; statistics panel (total speed, active, finished, received,
+  remaining size).
 - **Simultaneous downloads**: 1 to 5 files at the same time.
 - **Speed limit** (KB/s) and **automatic resume** of unfinished downloads at
   startup.
 - **Destination folder** set in Settings.
 - Desktop **notifications** when a download finishes.
 - **History**: dedicated page, kept between two launches.
+- **FTP**: dedicated tab with site manager and two-pane view (local folders on
+  the left, server on the right), upload and download, folders, delete. Direct
+  `ftp://` addresses still work.
+- **Torrents**: dedicated tab with table, magnet links and `.torrent` files
+  (libtorrent), pause, resume, remove.
+- **Video and streaming**: YouTube and every site supported by **yt-dlp**,
+  video quality choice (4K to 360p) and audio format (MP3, FLAC, M4A), MP4
+  conversion with **ffmpeg**.
+- **File hosts**: gofile.io, mediafire.com, akirabox.com, vikingfile.com,
+  mega.nz (with `megatools`).
+- **Settings by category**: application, HTTP, FTP, torrents, video, web
+  control.
 
 ## Screenshots
 
@@ -114,7 +127,8 @@ Your settings (`~/.config/ps5-download-manager`), history and downloads
 
 - **Title and icon** of the app always at the top centre.
 - Top right: **version**, **update button**, **terminal icon**.
-- **Sidebar** with "Home" first, then **Downloads** and **History**.
+- **Sidebar** with "Home" first, then **Downloads**, **FTP**, **Torrents** and
+  **History**.
 - **Home with 3 tabs**: Information, Updates, Settings.
 - **Terminal as a full page**, **release notes full screen**, **progress bar**
   always available.
@@ -132,6 +146,9 @@ Your settings (`~/.config/ps5-download-manager`), history and downloads
 - Fedora 41 or newer (GNOME desktop / GTK 4).
 - Python 3.10+, PyGObject, GTK 4, Libadwaita (installed automatically).
 - `xdg-utils` to open folders and links.
+- Optional, depending on use: `yt-dlp` and `ffmpeg` (video and audio),
+  `python3-libtorrent` (torrents), `megatools` (mega.nz):
+  `sudo dnf install yt-dlp ffmpeg python3-libtorrent megatools`.
 
 ## Web control port table
 

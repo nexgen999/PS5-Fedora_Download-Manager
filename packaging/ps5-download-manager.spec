@@ -14,10 +14,19 @@ Requires:       libadwaita
 Requires:       xdg-utils
 Requires:       desktop-file-utils
 
+# Facultatifs selon l'usage (l'application fonctionne sans eux).
+Recommends:     yt-dlp
+Recommends:     ffmpeg
+Recommends:     python3-libtorrent
+Recommends:     megatools
+
 %description
-PS5 Fedora - Download Manager: download manager for the Fedora desktop
-(GTK 4 / Libadwaita) with parallel downloads, pause and resume, speed limit,
-automatic resume, history, terminal, updates and web control page.
+PS5 Fedora - Download Manager: full download manager for the Fedora desktop
+(GTK 4 / Libadwaita): download table and statistics, parallel downloads,
+pause and resume, speed limit, automatic resume, history, FTP client with two
+panes and site manager, torrents (libtorrent), video and audio streaming
+(yt-dlp, ffmpeg), file hosts (gofile.io, mediafire, akirabox, vikingfile, mega),
+settings by category, terminal, updates and web control page.
 
 %prep
 %autosetup
