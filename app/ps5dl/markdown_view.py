@@ -72,13 +72,10 @@ def _inline(source: str, ctx: dict) -> tuple[str, list[dict]]:
             }
         )
 
-    s = str(source or "")
+    # Les retours à la ligne du Markdown sont des espaces (sauf <br>).
+    s = str(source or "").replace("\r", "").replace("\n", " ")
     # code en ligne
-    s = re.sub(
-        r"`([^`\n]+)`",
-        lambda m: keep(f'<span font_family="monospace" background="#80808033">{_esc(m.group(1))}</span>'),
-        s,
-    )
+    s = re.sub(r"`([^`]+)`", lambda m: keep(f"<tt>{_esc(m.group(1))}</tt>"), s)
     # image Markdown dans un lien Markdown : [![alt](img)](lien)
     s = re.sub(
         r"\[!\[([^\]]*)\]\(\s*([^\s)]+)(?:\s+\"[^\"]*\")?\s*\)\]\(\s*([^\s)]+)(?:\s+\"[^\"]*\")?\s*\)",

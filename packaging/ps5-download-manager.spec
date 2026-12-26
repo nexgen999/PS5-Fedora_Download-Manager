@@ -11,6 +11,7 @@ Requires:       python3
 Requires:       python3-gobject
 Requires:       gtk4
 Requires:       libadwaita
+Requires:       librsvg2
 Requires:       xdg-utils
 Requires:       desktop-file-utils
 

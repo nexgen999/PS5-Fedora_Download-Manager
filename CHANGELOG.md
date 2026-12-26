@@ -6,7 +6,7 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
-## 0.0.15 — 26/12/2026
+## 0.0.16 — 26/12/2026
 
 ### Fiche dépôt en page pleine (application)
 

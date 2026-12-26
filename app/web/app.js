@@ -3414,8 +3414,8 @@ async function gitFetchReleases(repoId, refresh) {
 function gitReleaseBodyHtml(release) {
   const body = String(release.body || "").trim();
   if (!body) return "";
-  const shown = body.length > GIT_MAX_BODY ? body.slice(0, GIT_MAX_BODY) + "…" : body;
-  return `<div class="git-release-body">${esc(shown)}</div>`;
+  const shown = body.length > GIT_MAX_BODY ? body.slice(0, GIT_MAX_BODY) + "\n…" : body;
+  return `<div class="git-release-body md-body">${mdRender(shown, { pageUrl: release.html_url || "" })}</div>`;
 }
 
 function gitReleasesHtml(repo, loading, error) {
@@ -3774,7 +3774,7 @@ function renderGitDetail() {
     latestHtml += (tag ? `<span class="git-tag-pill">🏷️ ${esc(tag)}</span> ` : "") +
       `<strong>${esc(latest.name || tag)}</strong>` +
       (metaParts.length ? `<div class="git-muted git-detail-meta">${esc(metaParts.join(" · "))}</div>` : "") +
-      (latest.body ? `<pre class="git-detail-notes">${esc(latest.body)}</pre>` : `<p class="git-muted">—</p>`) +
+      (latest.body ? `<div class="git-detail-notes md-body">${mdRender(latest.body, { pageUrl: latest.html_url || repo.url || "" })}</div>` : `<p class="git-muted">—</p>`) +
       `<div class="inline">` +
       `<button type="button" class="btn small primary" data-detail-all-releases>🚀 ${esc(t("git.repo.releases"))}</button>` +
       (latest.html_url ? `<a class="btn small" href="${esc(latest.html_url)}" target="_blank" rel="noopener">🌐 ${esc(t("git.release.open"))} ↗</a>` : "") +

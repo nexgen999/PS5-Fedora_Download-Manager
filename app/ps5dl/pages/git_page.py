@@ -1056,14 +1056,17 @@ class RepoDetailPage(Adw.NavigationPage):
             latest_body.append(top)
             notes_text = str(release.get("body") or "").strip()
             if notes_text:
-                notes = Gtk.Label(
-                    label=notes_text,
-                    xalign=0,
-                    wrap=True,
-                    selectable=True,
-                    css_classes=["dim-label", "caption", "ps5-git-notes"],
-                )
-                latest_body.append(notes)
+                notes_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                notes_box.add_css_class("ps5-git-notes")
+                for notes_widget in _build_readme(
+                    notes_text,
+                    page_url=str(release.get("html_url") or self.repo.get("url") or ""),
+                    open_uri=open_uri,
+                    max_blocks=8,
+                    fetch_images=False,
+                ):
+                    notes_box.append(notes_widget)
+                latest_body.append(notes_box)
             else:
                 latest_body.append(Gtk.Label(label="—", xalign=0, css_classes=["dim-label"]))
             more_button = Gtk.Button(label=i18n.T("git.repo.releases"), icon_name="tag-symbolic")
@@ -1097,13 +1100,16 @@ class RepoDetailPage(Adw.NavigationPage):
                 web_base=str((self.readme_data or {}).get("web_base") or ""),
                 page_url=str(self.repo.get("url") or ""),
                 open_uri=open_uri,
-                max_blocks=6,
-                fetch_images=False,
+                max_blocks=8,
+                fetch_images=True,
             ):
                 preview_box.append(preview_widget)
             readme_body.append(preview_box)
-            read_button = Gtk.Button(label=i18n.T("git.repo.readme.open"), icon_name="text-x-generic-symbolic")
-            read_button.set_halign(Gtk.Align.START)
+            read_button = Gtk.Button(label=i18n.T("git.repo.readme.open"))
+            read_button.add_css_class("pill")
+            read_button.add_css_class("suggested-action")
+            read_button.set_halign(Gtk.Align.CENTER)
+            read_button.set_size_request(240, -1)
             read_button.connect("clicked", lambda *_: self._open_readme())
             readme_body.append(read_button)
         self.body_holder.append(readme_card)

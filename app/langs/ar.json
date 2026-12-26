@@ -632,7 +632,7 @@
   "git.repo.readme": "README",
   "git.repo.readme.loading": "جارٍ تحميل README…",
   "git.repo.readme.empty": "لم يتم العثور على README لهذا المستودع.",
-  "git.repo.readme.open": "قراءة README",
+  "git.repo.readme.open": "عرض README",
   "git.repo.readme.fail": "README غير متاح: {error}",
   "dl.http.ua.chrome": "Chrome (Windows)",
   "dl.http.ua.firefox": "Firefox (Windows)",
