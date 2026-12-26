@@ -3,7 +3,7 @@
 This guide completes the presentation in the [README](../../README_en.md).
 It is in English; the French version is in [docs/fr/guide.md](../fr/guide.md).
 
-Application version: **0.0.5**.
+Application version: **0.0.6**.
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ license. Never the documentation.
 
 - **RPM**: `ps5-download-manager-<version>.rpm` (or `-latest.rpm`) on GitHub
   releases. Install:
-  `sudo dnf install ./ps5-download-manager-0.0.5-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.6-1.fc41.noarch.rpm`.
 - **Light AppImage**: `ps5-download-manager-<version>-x86_64.AppImage`. Make it
   executable and run it. It contains the app and uses Python 3 and GTK 4 from
   the system; if a package is missing, the app installs it. If FUSE is not
@@ -82,7 +82,7 @@ license. Never the documentation.
 ### 4.1 Header
 
 - **Centre**: the app icon and title.
-- **Right**: the version (`v0.0.5`), the update button (arrow icon), the
+- **Right**: the version (`v0.0.6`), the update button (arrow icon), the
   terminal icon.
 
 ### 4.2 Sidebar
@@ -298,21 +298,44 @@ the app recognises videos, FTP addresses and file host pages by itself.
 
 ### FTP
 
-The **FTP** tab holds a site manager: **New site** asks for a name, server,
-port, user, password, FTPS encryption, passive mode and starting remote
-folder. Passwords are stored in `~/.local/state/ps5-download-manager/ftp_sites.json`
-(mode 600) and are never sent back to the web page.
+The **FTP** tab works in two steps.
 
-Below the manager, the two-pane view shows **local** folders on the left and
-**remote** folders on the right:
+**1. Servers.** A grid of **tiles** (or a **list**, picked with the ▦ / ☰
+switch and remembered by the browser), a search box and a **New site**
+button. Each server has an icon (default emoji or custom) and an accent
+color. The add / edit window asks for a name, server, port, user, password,
+FTPS encryption, passive mode, starting remote folder, icon and color; it
+also has **Test connection**. Right-click a tile (or the ⋯ button) to open
+the menu: **Connect**, **Test connection**, **Edit**, **Duplicate**, **Copy
+address**, **Delete**. Double-clicking a server connects directly.
 
-- double-click a folder to open it, ↑ goes to the parent folder;
-- select a local file then **Upload** (→) to send it to the server;
-- select a remote file then **Download** (←) to add it to the download manager
-  (Downloads tab);
-- **New folder** and **Delete** act on their own pane.
+**2. The explorer.** After **Connect**, the page shows **local** folders on
+the left and **remote** folders on the right, each with a clickable
+breadcrumb:
 
-Direct `ftp://` addresses are still accepted in the download URL field.
+- each row has a file-type icon, size, date and permission code, plus a **⋮**
+  button that opens the action menu;
+- **right-click** a file or folder (or the empty area of a folder) to open
+  the same animated menu: **Open**, **Download** / **Upload**, **New folder**,
+  **Refresh**, **Rename**, **Permissions (chmod)**, **Copy path**, **Open in
+  file manager** (local), **Delete**;
+- **Permissions (chmod)**: Read / Write / Execute boxes for Owner, Group and
+  Others, or a direct octal code, with presets 644, 755, 600, 700, 775, 777.
+  On the remote side the `SITE CHMOD` command is sent to the server (if the
+  server refuses, a clear message is shown);
+- **Upload** (⤴) sends the selected local file or folder into the displayed
+  remote folder; **Download** (⤵) adds the remote file to the download
+  manager;
+- **Delete** asks for confirmation; for a folder, all its content goes with
+  it;
+- keyboard shortcuts: **Enter** opens the selected folder, **F2** renames it,
+  **Del** deletes it, **Esc** closes the menu or window.
+
+The ← icon at the top left goes back to the server list.
+
+Passwords are stored in `~/.local/state/ps5-download-manager/ftp_sites.json`
+(mode 600) and are never sent back to the web page. Direct `ftp://` addresses
+are still accepted in the download URL field.
 
 ### Torrents
 

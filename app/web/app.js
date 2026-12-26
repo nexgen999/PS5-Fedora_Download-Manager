@@ -31,6 +31,9 @@ const state = {
   ftp: {
     sites: [],
     siteId: "",
+    viewMode: "tiles",
+    filter: "",
+    connected: false,
     localPath: "",
     remotePath: "/",
     local: [],
@@ -38,6 +41,9 @@ const state = {
     localSel: null,
     remoteSel: null,
     localLoaded: false,
+    remoteLoading: false,
+    remoteError: "",
+    remoteNeedLoad: false,
     editing: null,
   },
   torrentAvailable: true,
@@ -402,14 +408,11 @@ function renderPanel() {
     });
     renderDownloads();
   } else if (section === "ftp") {
-    if (!state.ftp.localLoaded) {
-      state.ftp.localLoaded = true;
-      ftpLoadLocal("");
-    }
+    try { state.ftp.viewMode = localStorage.getItem(FTP_VIEW_KEY) || "tiles"; } catch (err) { /* ignore */ }
     renderFtpPanel();
     loadFtpSites().then(() => {
-      const panel = document.getElementById("panel");
-      if (panel && state.section === "ftp") renderFtpPanel();
+      if (state.section === "ftp" && !state.ftp.connected) renderFtpSites();
+      else if (state.section === "ftp") renderFtpBrowser();
     });
   } else if (section === "torrent") {
     panel.innerHTML = `<h1>${esc(t("nav.torrent"))}</h1><p class="sub">${esc(t("torrents.add.sub"))}</p>` +
@@ -1134,9 +1137,218 @@ function renderDownloads() {
 
 /* ------------------------------------------------------------------- FTP */
 
+const FTP_ICONS = ["🌐", "🖥️", "🗄️", "📡", "🔐", "☁️", "🏠", "🎮", "🎬", "🎵", "📦", "⚡", "🛠️", "🧪", "🏢", "🔒"];
+const FTP_COLORS = ["", "#3584e4", "#8b6cf6", "#e0567a", "#f0a020", "#26a269", "#14a3b8", "#64748b"];
+const FTP_VIEW_KEY = "ps5dl-ftp-view";
+
+let ftpKeysBound = false;
+
 function ftpSite() {
   return state.ftp.sites.find((site) => String(site.id) === String(state.ftp.siteId)) || null;
 }
+
+function ftpSiteIconHtml(site, extra) {
+  const color = (site && site.color) || "";
+  const cls = "ftp-site-icon" + (color ? " custom" : "") + (extra ? " " + extra : "");
+  const style = color ? ` style="--site-color:${esc(color)}"` : "";
+  return `<span class="${cls}"${style}>${esc((site && site.icon) || "🌐")}</span>`;
+}
+
+function ftpFileIcon(entry) {
+  if (entry.is_dir) return "📁";
+  const name = String(entry.name || "").toLowerCase();
+  const ext = name.includes(".") ? name.split(".").pop() : "";
+  if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "ico"].includes(ext)) return "🖼️";
+  if (["mp4", "mkv", "avi", "mov", "webm", "ts", "m2ts"].includes(ext)) return "🎬";
+  if (["mp3", "flac", "wav", "ogg", "m4a", "aac"].includes(ext)) return "🎵";
+  if (["zip", "rar", "7z", "tar", "gz", "xz", "bz2"].includes(ext)) return "🗜️";
+  if (["pkg", "exe", "run", "appimage", "deb", "rpm"].includes(ext)) return "📦";
+  if (["json", "js", "ts", "py", "sh", "html", "css", "xml", "yml", "yaml", "txt", "md"].includes(ext)) return "📜";
+  return "📄";
+}
+
+function ftpDate(ts) {
+  const value = Number(ts || 0);
+  if (!value) return "";
+  try {
+    return new Date(value * 1000).toLocaleString(state.lang, {
+      day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit",
+    });
+  } catch (err) {
+    return "";
+  }
+}
+
+function ftpJoin(dir, name) {
+  const base = String(dir || "/").replace(/\/+$/, "");
+  return base + "/" + String(name).replace(/^\/+/, "");
+}
+
+function ftpParent(side, path) {
+  const current = String(path || "/").replace(/\/+$/, "");
+  if (!current) return "/";
+  const index = current.lastIndexOf("/");
+  const parent = index > 0 ? current.slice(0, index) : "/";
+  return parent || "/";
+}
+
+function ftpBindKeys() {
+  if (ftpKeysBound) return;
+  ftpKeysBound = true;
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (document.querySelector(".ftp-menu")) { ftpCloseMenu(); return; }
+    if (document.querySelector(".ftp-overlay")) ftpCloseDialog();
+  });
+  window.addEventListener("resize", () => ftpCloseMenu());
+  if (document.getElementById("panel")) {
+    document.getElementById("panel").addEventListener("scroll", () => ftpCloseMenu(), true);
+  }
+}
+
+async function ftpCopy(text) {
+  const value = String(text || "");
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      throw new Error("clipboard");
+    }
+  } catch (err) {
+    const area = document.createElement("textarea");
+    area.value = value;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    area.remove();
+  }
+  toast(t("ftp.site.copied", { text: value }));
+}
+
+/* ----------------------------------------------------------- menus & dialogues */
+
+function ftpCloseMenu() {
+  const menu = document.querySelector(".ftp-menu");
+  if (!menu) return;
+  menu.classList.remove("open");
+  setTimeout(() => menu.remove(), 150);
+  document.removeEventListener("pointerdown", ftpMenuOutside, true);
+}
+
+function ftpMenuOutside(event) {
+  if (event.target && event.target.closest && event.target.closest(".ftp-menu")) return;
+  ftpCloseMenu();
+}
+
+function ftpOpenMenu(items, x, y) {
+  ftpCloseMenu();
+  const menu = document.createElement("div");
+  menu.className = "ftp-menu";
+  menu.setAttribute("role", "menu");
+  for (const item of items) {
+    if (!item || item.sep) {
+      const sep = document.createElement("div");
+      sep.className = "ftp-menu-sep";
+      menu.appendChild(sep);
+      continue;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ftp-menu-item" + (item.danger ? " danger" : "");
+    button.disabled = !!item.disabled;
+    button.setAttribute("role", "menuitem");
+    button.innerHTML = `<span class="ftp-menu-icon">${item.icon || ""}</span>` +
+      `<span class="ftp-menu-label">${esc(item.label)}</span>` +
+      (item.hint ? `<small>${esc(item.hint)}</small>` : "");
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      ftpCloseMenu();
+      if (item.run) item.run();
+    });
+    menu.appendChild(button);
+  }
+  document.body.appendChild(menu);
+  const rect = menu.getBoundingClientRect();
+  const pad = 8;
+  const left = Math.min(Math.max(pad, x), Math.max(pad, window.innerWidth - rect.width - pad));
+  const top = Math.min(Math.max(pad, y), Math.max(pad, window.innerHeight - rect.height - pad));
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+  // Origine de l'animation : le point d'ouverture (clic ou bouton).
+  menu.style.transformOrigin = `${Math.max(0, x - left)}px ${Math.max(0, y - top)}px`;
+  requestAnimationFrame(() => menu.classList.add("open"));
+  setTimeout(() => document.addEventListener("pointerdown", ftpMenuOutside, true), 0);
+  const first = menu.querySelector("button:not(:disabled)");
+  if (first) first.focus({ preventScroll: true });
+  return menu;
+}
+
+function ftpCloseDialog() {
+  document.querySelectorAll(".ftp-overlay").forEach((node) => node.remove());
+}
+
+function ftpOpenDialog(options) {
+  ftpCloseMenu();
+  ftpCloseDialog();
+  const overlay = document.createElement("div");
+  overlay.className = "ftp-overlay";
+  overlay.innerHTML = `<div class="ftp-modal" role="dialog" aria-modal="true">` +
+    `<div class="ftp-modal-head"><span class="ftp-modal-icon">${options.icon || ""}</span>` +
+    `<h2>${esc(options.title || "")}</h2>` +
+    `<button type="button" class="ftp-icon-btn" data-dialog-close title="${esc(t("common.close"))}">✕</button></div>` +
+    `<div class="ftp-modal-body">${options.body || ""}</div>` +
+    `<div class="ftp-modal-foot">` +
+    `<button type="button" class="btn" data-dialog-close>${esc(options.cancelLabel || t("common.cancel"))}</button>` +
+    `<button type="button" class="btn ${options.danger ? "danger" : "primary"}" id="ftp-dialog-ok">${esc(options.confirmLabel || t("common.save"))}</button>` +
+    `</div></div>`;
+  document.body.appendChild(overlay);
+  requestAnimationFrame(() => overlay.classList.add("open"));
+  overlay.addEventListener("mousedown", (event) => { if (event.target === overlay) ftpCloseDialog(); });
+  overlay.querySelectorAll("[data-dialog-close]").forEach((button) => button.addEventListener("click", ftpCloseDialog));
+  overlay.querySelector("#ftp-dialog-ok").addEventListener("click", () => {
+    if (options.onConfirm && options.onConfirm(overlay) === false) return;
+    ftpCloseDialog();
+  });
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target && event.target.tagName === "INPUT") {
+      event.preventDefault();
+      const ok = overlay.querySelector("#ftp-dialog-ok");
+      if (ok) ok.click();
+    }
+  });
+  if (options.onOpen) options.onOpen(overlay);
+  const focus = overlay.querySelector("[data-autofocus]") || overlay.querySelector("input");
+  if (focus) setTimeout(() => { focus.focus(); if (focus.select) focus.select(); }, 80);
+  return overlay;
+}
+
+function ftpConfirm(title, body, confirmLabel, onConfirm, danger) {
+  return ftpOpenDialog({
+    title, body, confirmLabel, icon: danger === false ? "❓" : "🗑️",
+    danger: danger !== false,
+    onConfirm: () => { if (onConfirm) onConfirm(); return true; },
+  });
+}
+
+function ftpPrompt(title, label, value, onConfirm, icon) {
+  const overlay = ftpOpenDialog({
+    title, icon: icon || "✏️", confirmLabel: t("common.ok"),
+    body: `<label class="ftp-field"><span>${esc(label)}</span>` +
+      `<input type="text" id="ftp-dialog-input" data-autofocus value="${esc(value || "")}"></label>`,
+    onConfirm: (root) => {
+      const input = root.querySelector("#ftp-dialog-input");
+      const text = input ? input.value.trim() : "";
+      if (!text) { if (input) input.focus(); return false; }
+      if (onConfirm) onConfirm(text);
+      return true;
+    },
+  });
+  return overlay;
+}
+
+/* ------------------------------------------------------------- sites (tuiles / liste) */
 
 async function loadFtpSites(keep) {
   try {
@@ -1156,95 +1368,565 @@ async function loadFtpSites(keep) {
 function renderFtpPanel() {
   const panel = document.getElementById("panel");
   if (!panel) return;
-  const siteOptions = state.ftp.sites.length
-    ? state.ftp.sites.map((site) => `<option value="${esc(site.id)}" ${String(site.id) === String(state.ftp.siteId) ? "selected" : ""}>${esc(site.name || site.host)}</option>`).join("")
-    : `<option value="">${esc(t("ftp.site.none"))}</option>`;
-  panel.innerHTML = `<h1>${esc(t("nav.ftp"))}</h1><p class="sub">${esc(t("ftp.web.sub"))}</p>` +
-    `<div class="card"><h2>${esc(t("ftp.sites"))}</h2><div class="inline">` +
-    `<select id="ftp-site-select" style="max-width:280px">${siteOptions}</select>` +
-    `<button type="button" id="ftp-site-new" class="btn primary">${esc(t("ftp.site.new"))}</button>` +
-    `<button type="button" id="ftp-site-edit" class="btn">${esc(t("ftp.site.edit"))}</button>` +
-    `<button type="button" id="ftp-site-delete" class="btn danger">${esc(t("ftp.site.delete"))}</button></div>` +
-    `<div id="ftp-site-form" class="ftp-form hidden"></div></div>` +
-    `<div class="ftp-panes">` +
-    `<div class="card ftp-pane"><h2>${esc(t("ftp.local"))}</h2><div class="path-label" id="ftp-local-path"></div>` +
-    `<div class="inline ftp-tools">` +
-    `<button type="button" class="btn small" data-ftp="local-up" title="${esc(t("ftp.parent"))}">↑</button>` +
-    `<button type="button" class="btn small" data-ftp="local-refresh">${esc(t("ftp.refresh"))}</button>` +
-    `<button type="button" class="btn small" data-ftp="local-mkdir">${esc(t("ftp.mkdir"))}</button>` +
-    `</div><ul id="ftp-local-list" class="ftp-list"></ul>` +
-    `<button type="button" id="ftp-upload" class="btn primary">${esc(t("ftp.upload"))} →</button></div>` +
-    `<div class="card ftp-pane"><h2>${esc(t("ftp.remote"))}</h2><div class="path-label" id="ftp-remote-path"></div>` +
-    `<div class="inline ftp-tools">` +
-    `<button type="button" class="btn small" data-ftp="remote-up" title="${esc(t("ftp.parent"))}">↑</button>` +
-    `<button type="button" class="btn small" data-ftp="remote-refresh">${esc(t("ftp.refresh"))}</button>` +
-    `<button type="button" class="btn small" data-ftp="remote-mkdir">${esc(t("ftp.mkdir"))}</button>` +
-    `<button type="button" class="btn small" data-ftp="remote-delete">${esc(t("ftp.delete"))}</button>` +
-    `</div><ul id="ftp-remote-list" class="ftp-list"></ul>` +
-    `<button type="button" id="ftp-download" class="btn primary">← ${esc(t("ftp.download"))}</button></div>` +
-    `</div>`;
+  ftpBindKeys();
+  if (state.ftp.connected) renderFtpBrowser(panel);
+  else renderFtpSites(panel);
+}
 
-  document.getElementById("ftp-site-select").addEventListener("change", async (event) => {
-    state.ftp.siteId = event.target.value;
-    const site = ftpSite();
-    state.ftp.remoteSel = null;
-    state.ftp.remotePath = (site && site.remote_dir) || "/";
-    await ftpLoadRemote(state.ftp.remotePath);
+function renderFtpSites(panel) {
+  panel = panel || document.getElementById("panel");
+  if (!panel) return;
+  ftpCloseMenu();
+  const view = state.ftp.viewMode === "list" ? "list" : "tiles";
+  const query = String(state.ftp.filter || "").trim().toLowerCase();
+  const sites = state.ftp.sites.filter((site) => {
+    if (!query) return true;
+    return [site.name, site.host, site.user].some((value) => String(value || "").toLowerCase().includes(query));
   });
-  document.getElementById("ftp-site-new").addEventListener("click", () => ftpSiteForm(null));
-  document.getElementById("ftp-site-edit").addEventListener("click", () => {
-    if (ftpSite()) ftpSiteForm(ftpSite());
-  });
-  document.getElementById("ftp-site-delete").addEventListener("click", ftpDeleteSite);
-  document.querySelectorAll("button[data-ftp]").forEach((button) => {
-    button.addEventListener("click", () => ftpTool(button.dataset.ftp));
-  });
-  document.getElementById("ftp-upload").addEventListener("click", ftpUpload);
-  document.getElementById("ftp-download").addEventListener("click", ftpDownload);
-  renderFtpLists();
-  if (state.ftp.siteId) ftpLoadRemote(state.ftp.remotePath);
-  else {
-    setText("ftp-remote-path", "/");
-    const remote = document.getElementById("ftp-remote-list");
-    if (remote) remote.innerHTML = `<li class="empty-cell">${esc(t("ftp.site.none"))}</li>`;
+  panel.innerHTML =
+    `<div class="ftp-top"><div><h1>${esc(t("nav.ftp"))}</h1><p class="sub">${esc(t("ftp.web.sub"))}</p></div>` +
+    `<div class="ftp-top-actions">` +
+    `<div class="ftp-search"><span class="ftp-search-icon">🔍</span>` +
+    `<input type="search" id="ftp-search" placeholder="${esc(t("ftp.sites.search"))}" value="${esc(state.ftp.filter || "")}"></div>` +
+    `<div class="ftp-seg" role="group">` +
+    `<button type="button" data-ftp-view="tiles" class="${view === "tiles" ? "active" : ""}" title="${esc(t("ftp.view.tiles"))}">▦<span>${esc(t("ftp.view.tiles"))}</span></button>` +
+    `<button type="button" data-ftp-view="list" class="${view === "list" ? "active" : ""}" title="${esc(t("ftp.view.list"))}">☰<span>${esc(t("ftp.view.list"))}</span></button>` +
+    `</div>` +
+    `<button type="button" id="ftp-site-new" class="btn primary">＋ ${esc(t("ftp.site.new"))}</button>` +
+    `</div></div>` +
+    `<div class="ftp-sites-bar"><span class="chip">${esc(t("ftp.sites.count", { count: state.ftp.sites.length }))}</span></div>` +
+    `<div id="ftp-sites-view" class="ftp-sites ${view}"></div>`;
+
+  const container = document.getElementById("ftp-sites-view");
+  if (!state.ftp.sites.length) {
+    container.innerHTML = `<div class="card ftp-empty">` +
+      `<div class="ftp-empty-art">📡</div><h2>${esc(t("ftp.sites.empty.title"))}</h2>` +
+      `<p class="sub">${esc(t("ftp.sites.empty.sub"))}</p>` +
+      `<button type="button" class="btn primary" data-empty-new>＋ ${esc(t("ftp.site.new"))}</button></div>`;
+    container.querySelector("[data-empty-new]").addEventListener("click", () => ftpSiteDialog(null));
+  } else if (!sites.length) {
+    container.innerHTML = `<div class="card ftp-empty"><div class="ftp-empty-art">🔍</div>` +
+      `<p class="sub">${esc(t("ftp.sites.search"))}</p></div>`;
+  } else if (view === "tiles") {
+    container.innerHTML = sites.map((site) => {
+      const tags =
+        (site.tls ? `<span class="chip ftp-tag tls">🔒 FTPS</span>` : "") +
+        (site.passive !== false ? `<span class="chip ftp-tag">${esc(t("ftp.site.passive"))}</span>` : "") +
+        `<span class="chip ftp-tag path">${esc(site.remote_dir || "/")}</span>`;
+      return `<article class="ftp-site-card" data-site="${esc(site.id)}" tabindex="0">` +
+        `<button type="button" class="ftp-icon-btn ftp-site-more" data-site-menu="${esc(site.id)}" title="${esc(t("ftp.site.more"))}">⋯</button>` +
+        `<div class="ftp-card-top">${ftpSiteIconHtml(site)}` +
+        `<div class="ftp-card-title"><strong>${esc(site.name || site.host)}</strong>` +
+        `<small>${esc(site.user || "anonymous")}@${esc(site.host)}:${esc(site.port)}</small></div></div>` +
+        `<div class="ftp-card-tags">${tags}</div>` +
+        `<div class="ftp-card-actions">` +
+        `<button type="button" class="btn primary" data-connect>▶ ${esc(t("ftp.site.connect"))}</button>` +
+        `<button type="button" class="btn" data-edit title="${esc(t("ftp.site.edit"))}">✏️</button>` +
+        `</div></article>`;
+    }).join("");
+  } else {
+    container.innerHTML = sites.map((site) => {
+      const tags =
+        (site.tls ? `<span class="chip ftp-tag tls">🔒 FTPS</span>` : "") +
+        (site.passive !== false ? `<span class="chip ftp-tag">${esc(t("ftp.site.passive"))}</span>` : "");
+      return `<div class="ftp-site-row" data-site="${esc(site.id)}" tabindex="0">` +
+        `${ftpSiteIconHtml(site, "small")}` +
+        `<div class="ftp-row-main"><strong>${esc(site.name || site.host)}</strong>` +
+        `<small>${esc(site.user || "anonymous")}@${esc(site.host)}:${esc(site.port)} · ${esc(site.remote_dir || "/")}</small></div>` +
+        `<div class="ftp-row-tags">${tags}</div>` +
+        `<div class="ftp-row-actions">` +
+        `<button type="button" class="btn small primary" data-connect>▶ ${esc(t("ftp.site.connect"))}</button>` +
+        `<button type="button" class="ftp-icon-btn" data-edit title="${esc(t("ftp.site.edit"))}">✏️</button>` +
+        `<button type="button" class="ftp-icon-btn" data-site-menu="${esc(site.id)}" title="${esc(t("ftp.site.more"))}">⋯</button>` +
+        `</div></div>`;
+    }).join("");
   }
+
+  document.getElementById("ftp-site-new").addEventListener("click", () => ftpSiteDialog(null));
+  panel.querySelectorAll("button[data-ftp-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.ftp.viewMode = button.dataset.ftpView;
+      try { localStorage.setItem(FTP_VIEW_KEY, state.ftp.viewMode); } catch (err) { /* ignore */ }
+      renderFtpSites();
+    });
+  });
+  const search = document.getElementById("ftp-search");
+  if (search) {
+    search.addEventListener("input", () => {
+      state.ftp.filter = search.value;
+      const caret = search.selectionStart;
+      renderFtpSites();
+      const again = document.getElementById("ftp-search");
+      if (again) { again.focus(); try { again.setSelectionRange(caret, caret); } catch (err) { /* ignore */ } }
+    });
+  }
+  const siteById = (id) => state.ftp.sites.find((site) => String(site.id) === String(id));
+  const viewEl = document.getElementById("ftp-sites-view");
+  viewEl.addEventListener("click", (event) => {
+    const target = event.target;
+    const holder = target.closest("[data-site]");
+    if (!holder) return;
+    const site = siteById(holder.dataset.site);
+    if (!site) return;
+    if (target.closest("[data-connect]")) { ftpConnect(site.id); return; }
+    if (target.closest("[data-edit]")) { ftpSiteDialog(site); return; }
+    const more = target.closest("[data-site-menu]");
+    if (more) {
+      const rect = more.getBoundingClientRect();
+      ftpSiteMenu(site, rect.right, rect.bottom + 4);
+    }
+  });
+  viewEl.addEventListener("dblclick", (event) => {
+    const holder = event.target.closest("[data-site]");
+    if (!holder || event.target.closest("button")) return;
+    const site = siteById(holder.dataset.site);
+    if (site) ftpConnect(site.id);
+  });
+  viewEl.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.target.closest("button")) return;
+    const holder = event.target.closest("[data-site]");
+    const site = holder && siteById(holder.dataset.site);
+    if (site) ftpConnect(site.id);
+  });
+  viewEl.addEventListener("contextmenu", (event) => {
+    const holder = event.target.closest("[data-site]");
+    if (!holder) return;
+    const site = siteById(holder.dataset.site);
+    if (!site) return;
+    event.preventDefault();
+    ftpSiteMenu(site, event.clientX, event.clientY);
+  });
+
+  if (!state.ftp.localLoaded) {
+    state.ftp.localLoaded = true;
+    ftpLoadLocal("");
+  }
+}
+
+function ftpSiteMenu(site, x, y) {
+  ftpOpenMenu([
+    { icon: "▶", label: t("ftp.site.connect"), run: () => ftpConnect(site.id) },
+    { icon: "🔌", label: t("ftp.site.test"), run: () => ftpTestSite(site) },
+    { icon: "✏️", label: t("ftp.site.edit"), run: () => ftpSiteDialog(site) },
+    { icon: "⧉", label: t("ftp.site.duplicate"), run: () => ftpDuplicateSite(site) },
+    { icon: "📋", label: t("ftp.site.copy_host"), run: () => ftpCopy(`${site.host}:${site.port}`) },
+    { sep: true },
+    { icon: "🗑️", label: t("ftp.site.delete"), danger: true, run: () => ftpDeleteSite(site) },
+  ], x, y);
+}
+
+async function ftpTestSite(site) {
+  toast(t("ftp.site.testing"));
+  try {
+    const data = await api("/api/ftp/test", { method: "POST", body: { site_id: site.id } });
+    toast(t("ftp.site.test.ok", { path: data.path || "/" }));
+  } catch (err) {
+    toast(t("ftp.site.test.fail", { error: err.message }));
+  }
+}
+
+async function ftpDuplicateSite(site) {
+  try {
+    const data = await api("/api/ftp/sites", { method: "POST", body: { action: "duplicate", id: site.id } });
+    toast(t("ftp.site.saved"));
+    await loadFtpSites(state.ftp.siteId);
+    if (state.section === "ftp" && !state.ftp.connected) renderFtpSites();
+    return data.site;
+  } catch (err) { toast(err.message); return null; }
+}
+
+function ftpDeleteSite(site) {
+  const name = site.name || site.host;
+  ftpConfirm(
+    t("ftp.site.delete.title"),
+    `<p>${esc(t("ftp.site.delete.body", { name }))}</p>`,
+    t("ftp.site.delete"),
+    async () => {
+      try {
+        await api("/api/ftp/sites", { method: "POST", body: { action: "delete", id: site.id } });
+        toast(t("ftp.site.deleted", { name }));
+        await loadFtpSites("");
+        if (state.ftp.siteId === String(site.id)) {
+          state.ftp.remote = [];
+          state.ftp.remoteSel = null;
+        }
+        if (state.section === "ftp") renderFtpSites();
+      } catch (err) { toast(err.message); }
+    }
+  );
+}
+
+function ftpSiteDialog(site) {
+  const editing = site ? Object.assign({}, site) : { port: 21, remote_dir: "/", passive: true, icon: "🌐", color: "" };
+  let icon = editing.icon || "🌐";
+  let color = editing.color || "";
+  const updating = !!(editing.id);
+  const iconChoices = FTP_ICONS.concat(FTP_ICONS.includes(icon) ? [] : [icon]);
+  const body =
+    `<div class="ftp-site-preview">${ftpSiteIconHtml(editing)}` +
+    `<div><strong id="ftp-preview-name">${esc(editing.name || editing.host || t("ftp.site.new"))}</strong>` +
+    `<small id="ftp-preview-host">${esc((editing.user || "anonymous") + "@" + (editing.host || "…") + ":" + (editing.port || 21))}</small></div></div>` +
+    `<div class="ftp-form-grid">` +
+    `<label class="ftp-field"><span>${esc(t("ftp.site.name"))}</span><input type="text" id="ftp-f-name" value="${esc(editing.name || "")}"></label>` +
+    `<label class="ftp-field"><span>${esc(t("ftp.site.host"))}</span><input type="text" id="ftp-f-host" value="${esc(editing.host || "")}" placeholder="ftp.exemple.org" data-autofocus></label>` +
+    `<label class="ftp-field"><span>${esc(t("ftp.site.port"))}</span><input type="number" id="ftp-f-port" value="${esc(editing.port || 21)}" min="1" max="65535"></label>` +
+    `<label class="ftp-field"><span>${esc(t("ftp.site.user"))}</span><input type="text" id="ftp-f-user" value="${esc(editing.user || "")}" placeholder="anonymous"></label>` +
+    `<label class="ftp-field"><span>${esc(t("ftp.site.password"))}</span><input type="password" id="ftp-f-pass" value="" placeholder="${esc(updating ? t("ftp.site.pass.keep") : "")}"></label>` +
+    `<label class="ftp-field"><span>${esc(t("ftp.site.remote_dir"))}</span><input type="text" id="ftp-f-dir" value="${esc(editing.remote_dir || "/")}"></label>` +
+    `</div>` +
+    `<div class="ftp-checks">` +
+    `<label class="ftp-toggle"><input type="checkbox" id="ftp-f-tls" ${editing.tls ? "checked" : ""}><span>🔒 ${esc(t("ftp.site.tls"))}</span></label>` +
+    `<label class="ftp-toggle"><input type="checkbox" id="ftp-f-passive" ${editing.passive !== false ? "checked" : ""}><span>⇄ ${esc(t("ftp.site.passive"))}</span></label>` +
+    `</div>` +
+    `<div class="ftp-custom-row"><span class="ftp-custom-label">${esc(t("ftp.site.icon"))}</span>` +
+    `<div class="ftp-icon-picker">` +
+    iconChoices.map((item) => `<button type="button" class="ftp-icon-choice${item === icon ? " active" : ""}" data-icon="${esc(item)}">${esc(item)}</button>`).join("") +
+    `</div>` +
+    `<input type="text" id="ftp-f-icon" class="ftp-icon-input" maxlength="4" value="${esc(icon)}" placeholder="${esc(t("ftp.site.icon.custom"))}" title="${esc(t("ftp.site.icon.custom"))}">` +
+    `</div>` +
+    `<div class="ftp-custom-row"><span class="ftp-custom-label">${esc(t("ftp.site.color"))}</span>` +
+    `<div class="ftp-color-picker">` +
+    FTP_COLORS.map((item) => `<button type="button" class="ftp-color-choice${item === color ? " active" : ""}" data-color="${esc(item)}"` +
+      (item ? ` style="background:${esc(item)}"` : "") + ` title="${esc(item || t("ftp.site.color.default"))}">${item ? "" : "A"}</button>`).join("") +
+    `</div></div>` +
+    (updating ? `<div class="ftp-test-line hidden" id="ftp-site-test"></div>` : "");
+
+  ftpOpenDialog({
+    title: updating ? t("ftp.site.edit") : t("ftp.site.new"),
+    icon: "🖥️", confirmLabel: t("common.save"), body,
+    onOpen: (root) => {
+      const preview = root.querySelector(".ftp-site-preview");
+      const refresh = () => {
+        preview.innerHTML = ftpSiteIconHtml({ icon, color }) +
+          `<div><strong id="ftp-preview-name">${esc(root.querySelector("#ftp-f-name").value.trim() || root.querySelector("#ftp-f-host").value.trim() || t("ftp.site.new"))}</strong>` +
+          `<small id="ftp-preview-host">${esc((root.querySelector("#ftp-f-user").value.trim() || "anonymous") + "@" + (root.querySelector("#ftp-f-host").value.trim() || "…") + ":" + (parseInt(root.querySelector("#ftp-f-port").value, 10) || 21))}</small></div>`;
+      };
+      ["ftp-f-name", "ftp-f-host", "ftp-f-user", "ftp-f-port"].forEach((id) => {
+        root.querySelector("#" + id).addEventListener("input", refresh);
+      });
+      root.querySelectorAll("[data-icon]").forEach((button) => {
+        button.addEventListener("click", () => {
+          icon = button.dataset.icon;
+          root.querySelector("#ftp-f-icon").value = icon;
+          root.querySelectorAll("[data-icon]").forEach((other) => other.classList.toggle("active", other === button));
+          refresh();
+        });
+      });
+      root.querySelector("#ftp-f-icon").addEventListener("input", (event) => {
+        icon = event.target.value.trim() || "🌐";
+        root.querySelectorAll("[data-icon]").forEach((other) => other.classList.toggle("active", other.dataset.icon === icon));
+        refresh();
+      });
+      root.querySelectorAll("[data-color]").forEach((button) => {
+        button.addEventListener("click", () => {
+          color = button.dataset.color;
+          root.querySelectorAll("[data-color]").forEach((other) => other.classList.toggle("active", other === button));
+          refresh();
+        });
+      });
+      if (updating) {
+        const testLine = root.querySelector("#ftp-site-test");
+        const testButton = document.createElement("button");
+        testButton.type = "button";
+        testButton.className = "btn small ftp-test-btn";
+        testButton.textContent = "🔌 " + t("ftp.site.test");
+        testLine.after(testButton);
+        testButton.addEventListener("click", async () => {
+          testLine.className = "ftp-test-line";
+          testLine.textContent = t("ftp.site.testing");
+          try {
+            const data = await api("/api/ftp/test", { method: "POST", body: { site_id: editing.id } });
+            testLine.className = "ftp-test-line ok";
+            testLine.textContent = "✓ " + t("ftp.site.test.ok", { path: data.path || "/" });
+          } catch (err) {
+            testLine.className = "ftp-test-line err";
+            testLine.textContent = "✕ " + t("ftp.site.test.fail", { error: err.message });
+          }
+        });
+      }
+    },
+    onConfirm: async (root) => {
+      const payload = {
+        id: editing.id || "",
+        name: root.querySelector("#ftp-f-name").value.trim(),
+        host: root.querySelector("#ftp-f-host").value.trim(),
+        port: parseInt(root.querySelector("#ftp-f-port").value, 10) || 21,
+        user: root.querySelector("#ftp-f-user").value.trim(),
+        password: root.querySelector("#ftp-f-pass").value,
+        remote_dir: root.querySelector("#ftp-f-dir").value.trim() || "/",
+        tls: root.querySelector("#ftp-f-tls").checked,
+        passive: root.querySelector("#ftp-f-passive").checked,
+        icon,
+        color,
+      };
+      if (!payload.host) {
+        toast(t("ftp.site.host"));
+        root.querySelector("#ftp-f-host").focus();
+        return false;
+      }
+      try {
+        const data = await api("/api/ftp/sites", { method: "POST", body: payload });
+        await loadFtpSites(data.site ? String(data.site.id) : state.ftp.siteId);
+        toast(t("ftp.site.saved"));
+        ftpCloseDialog();
+        if (state.section === "ftp") {
+          if (state.ftp.connected) renderFtpBrowser(); else renderFtpSites();
+        }
+      } catch (err) { toast(err.message); return false; }
+      return true;
+    },
+  });
+}
+
+/* ------------------------------------------------------------------- connexion */
+
+async function ftpConnect(siteId) {
+  const site = state.ftp.sites.find((item) => String(item.id) === String(siteId));
+  if (!site) return;
+  state.ftp.siteId = String(site.id);
+  state.ftp.remotePath = site.remote_dir || "/";
+  state.ftp.remote = [];
+  state.ftp.remoteSel = null;
+  state.ftp.remoteLoading = true;
+  state.ftp.remoteError = "";
+  state.ftp.remoteNeedLoad = true;
+  state.ftp.connected = true;
+  ftpCloseMenu();
+  toast(t("ftp.connecting", { name: site.name || site.host }));
+  if (site.local_dir) {
+    state.ftp.localLoaded = true;
+    try {
+      const data = await api("/api/ftp/local", { method: "POST", body: { path: site.local_dir } });
+      state.ftp.localPath = data.path || state.ftp.localPath;
+      state.ftp.local = data.entries || [];
+    } catch (err) {
+      state.ftp.localLoaded = false;
+    }
+  }
+  if (state.section === "ftp") renderFtpBrowser();
+}
+
+function ftpDisconnect() {
+  state.ftp.connected = false;
+  state.ftp.remote = [];
+  state.ftp.remoteSel = null;
+  state.ftp.remoteError = "";
+  ftpCloseMenu();
+  if (state.section === "ftp") renderFtpSites();
+}
+
+/* --------------------------------------------------------------- explorateur */
+
+function ftpPaneHtml(side) {
+  const isLocal = side === "local";
+  const title = t(isLocal ? "ftp.local" : "ftp.remote");
+  return `<div class="card ftp-pane" data-side="${side}">` +
+    `<div class="ftp-pane-head">` +
+    `<div class="ftp-pane-title"><span class="ftp-pane-dot ${side}"></span><h2>${esc(title)}</h2></div>` +
+    `<div class="ftp-pane-tools">` +
+    `<button type="button" class="ftp-icon-btn" data-pane-menu="${side}" title="${esc(t("ftp.more"))}">☰</button>` +
+    `<button type="button" class="ftp-icon-btn" data-ftp="${side}-mkdir" title="${esc(t("ftp.mkdir"))}">＋</button>` +
+    `<button type="button" class="ftp-icon-btn" data-ftp="${side}-up" title="${esc(t("ftp.parent"))}">↑</button>` +
+    `<button type="button" class="ftp-icon-btn" data-ftp="${side}-refresh" title="${esc(t("ftp.refresh"))}">⟳</button>` +
+    `</div></div>` +
+    `<div class="ftp-crumbs" data-crumbs="${side}"></div>` +
+    `<ul class="ftp-list" id="ftp-${side}-list" data-side="${side}" tabindex="0"></ul>` +
+    `<div class="ftp-pane-foot"><span class="ftp-sel-info" id="ftp-${side}-info"></span>` +
+    `<button type="button" class="btn small primary" id="ftp-${isLocal ? "upload" : "download"}">` +
+    `${isLocal ? "⤴ " + esc(t("ftp.upload")) : "⤵ " + esc(t("ftp.download"))}</button></div>` +
+    `</div>`;
+}
+
+function renderFtpBrowser(panel) {
+  panel = panel || document.getElementById("panel");
+  if (!panel) return;
+  const site = ftpSite();
+  if (!site) { state.ftp.connected = false; renderFtpSites(panel); return; }
+  ftpCloseMenu();
+  panel.innerHTML =
+    `<div class="card ftp-conn">` +
+    `<button type="button" class="ftp-icon-btn" id="ftp-back" title="${esc(t("ftp.back"))}">←</button>` +
+    ftpSiteIconHtml(site, "small") +
+    `<div class="ftp-conn-text"><strong>${esc(site.name || site.host)}</strong>` +
+    `<small>${esc(site.user || "anonymous")}@${esc(site.host)}:${esc(site.port)}</small></div>` +
+    `<span class="ftp-conn-state"><span class="ftp-conn-dot"></span>${esc(t("ftp.site.connected"))}</span>` +
+    (site.tls ? `<span class="chip ftp-tag tls">🔒 FTPS</span>` : "") +
+    `<div class="ftp-conn-actions">` +
+    `<button type="button" class="btn small" id="ftp-refresh-all">⟳ ${esc(t("ftp.refresh"))}</button>` +
+    `<button type="button" class="btn small" id="ftp-disconnect">${esc(t("ftp.site.disconnect"))}</button>` +
+    `</div></div>` +
+    `<div class="ftp-panes">` + ftpPaneHtml("local") + ftpPaneHtml("remote") + `</div>`;
+
+  document.getElementById("ftp-back").addEventListener("click", ftpDisconnect);
+  document.getElementById("ftp-disconnect").addEventListener("click", ftpDisconnect);
+  document.getElementById("ftp-refresh-all").addEventListener("click", async () => {
+    await Promise.all([ftpLoadLocal(state.ftp.localPath), ftpLoadRemote(state.ftp.remotePath)]);
+  });
+  panel.querySelectorAll("button[data-ftp]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const parts = button.dataset.ftp.split("-");
+      ftpTool(parts[0], parts[1]);
+    });
+  });
+  panel.querySelectorAll("button[data-pane-menu]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const rect = button.getBoundingClientRect();
+      ftpFolderMenu(button.dataset.paneMenu, rect.right - 190, rect.bottom + 6);
+    });
+  });
+  document.getElementById("ftp-upload").addEventListener("click", () => {
+    const entry = state.ftp.localSel;
+    if (!entry) { toast(t("ftp.select.first")); return; }
+    ftpUploadEntry(entry);
+  });
+  document.getElementById("ftp-download").addEventListener("click", () => {
+    const entry = state.ftp.remoteSel;
+    if (!entry) { toast(t("ftp.select.first")); return; }
+    ftpDownloadEntry("remote", entry);
+  });
+  ftpBindPane("local");
+  ftpBindPane("remote");
+
+  if (!state.ftp.localLoaded) {
+    state.ftp.localLoaded = true;
+    ftpLoadLocal(state.ftp.localPath || "");
+  }
+  if (state.ftp.remoteNeedLoad) {
+    state.ftp.remoteNeedLoad = false;
+    ftpLoadRemote(state.ftp.remotePath);
+  }
+  renderFtpLists();
+}
+
+function ftpBindPane(side) {
+  const list = document.getElementById(`ftp-${side}-list`);
+  const crumbs = document.querySelector(`[data-crumbs="${side}"]`);
+  if (!list) return;
+  list.addEventListener("click", (event) => {
+    const row = event.target.closest(".ftp-row");
+    if (!row) return;
+    const entry = state.ftp[side][Number(row.dataset.index)];
+    if (!entry) return;
+    state.ftp[side + "Sel"] = entry;
+    const moreButton = event.target.closest(".ftp-row-more");
+    const rect = moreButton ? moreButton.getBoundingClientRect() : null;
+    renderFtpLists();
+    if (moreButton && rect) ftpFileMenu(side, entry, rect.right, rect.bottom + 4);
+  });
+  list.addEventListener("dblclick", (event) => {
+    const row = event.target.closest(".ftp-row");
+    if (!row || event.target.closest(".ftp-row-more")) return;
+    const entry = state.ftp[side][Number(row.dataset.index)];
+    if (entry && entry.is_dir) ftpOpenEntry(side, entry);
+  });
+  list.addEventListener("keydown", (event) => {
+    const entry = state.ftp[side + "Sel"];
+    if (!entry) return;
+    if (event.key === "Enter" && entry.is_dir) { event.preventDefault(); ftpOpenEntry(side, entry); }
+    if (event.key === "Delete") { event.preventDefault(); ftpDeleteEntry(side, entry); }
+    if (event.key === "F2") {
+      event.preventDefault();
+      if (side === "local") ftpRenameLocalDialog(entry); else ftpRenameRemoteDialog(entry);
+    }
+  });
+  list.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    const row = event.target.closest(".ftp-row");
+    if (row) {
+      const entry = state.ftp[side][Number(row.dataset.index)];
+      if (!entry) return;
+      state.ftp[side + "Sel"] = entry;
+      renderFtpLists();
+      ftpFileMenu(side, entry, event.clientX, event.clientY);
+    } else {
+      ftpFolderMenu(side, event.clientX, event.clientY);
+    }
+  });
+  if (crumbs) {
+    crumbs.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-crumb]");
+      if (!button) return;
+      if (side === "local") ftpLoadLocal(button.dataset.crumb);
+      else ftpLoadRemote(button.dataset.crumb);
+    });
+  }
+}
+
+function ftpCrumbsHtml(side, path) {
+  const value = String(path || "/");
+  const parts = value.split("/").filter(Boolean);
+  // Racine : "/" pour le distant, et pour le local le premier "/" du chemin absolu.
+  const html = [`<button type="button" class="ftp-crumb" data-crumb="/" title="/">${side === "local" ? "🖥️" : "🖧"} /</button>`];
+  let current = "";
+  parts.forEach((part) => {
+    current += "/" + part;
+    html.push(`<span class="ftp-crumb-sep">›</span><button type="button" class="ftp-crumb" data-crumb="${esc(current)}" title="${esc(current)}">${esc(part)}</button>`);
+  });
+  return html.join("");
 }
 
 function renderFtpLists() {
   const local = document.getElementById("ftp-local-list");
   const remote = document.getElementById("ftp-remote-list");
-  setText("ftp-local-path", state.ftp.localPath || "");
-  setText("ftp-remote-path", state.ftp.remotePath || "/");
-  if (local) {
-    local.innerHTML = state.ftp.local.length
-      ? state.ftp.local.map((entry, index) => ftpRowHtml(entry, index, "local")).join("")
-      : `<li class="empty-cell">${esc(t("ftp.empty"))}</li>`;
-    local.querySelectorAll("li[data-index]").forEach((row) => {
-      row.addEventListener("click", () => { state.ftp.localSel = state.ftp.local[Number(row.dataset.index)]; renderFtpLists(); });
-      row.addEventListener("dblclick", () => ftpOpen("local", Number(row.dataset.index)));
-    });
+  if (!local || !remote) return;
+
+  const localCrumbs = document.querySelector('[data-crumbs="local"]');
+  if (localCrumbs) localCrumbs.innerHTML = ftpCrumbsHtml("local", state.ftp.localPath || "/");
+  const remoteCrumbs = document.querySelector('[data-crumbs="remote"]');
+  if (remoteCrumbs) remoteCrumbs.innerHTML = ftpCrumbsHtml("remote", state.ftp.remotePath || "/");
+
+  local.innerHTML = state.ftp.local.length
+    ? state.ftp.local.map((entry, index) => ftpRowHtml(entry, index, "local")).join("")
+    : `<li class="ftp-empty-cell">📂 ${esc(t("ftp.empty"))}</li>`;
+
+  if (state.ftp.remoteLoading) {
+    remote.innerHTML = `<li class="ftp-empty-cell ftp-loading"><span class="ftp-spinner"></span> ${esc(t("common.loading"))}</li>`;
+  } else if (state.ftp.remoteError) {
+    remote.innerHTML = `<li class="ftp-empty-cell ftp-error">⚠️ ${esc(state.ftp.remoteError)}</li>`;
+  } else if (!state.ftp.remote.length) {
+    remote.innerHTML = `<li class="ftp-empty-cell">📂 ${esc(t("ftp.empty"))}</li>`;
+  } else {
+    remote.innerHTML = state.ftp.remote.map((entry, index) => ftpRowHtml(entry, index, "remote")).join("");
   }
-  if (remote) {
-    if (!state.ftp.siteId) {
-      remote.innerHTML = `<li class="empty-cell">${esc(t("ftp.site.none"))}</li>`;
-    } else if (!state.ftp.remote.length) {
-      remote.innerHTML = `<li class="empty-cell">${esc(t("ftp.empty"))}</li>`;
-    } else {
-      remote.innerHTML = state.ftp.remote.map((entry, index) => ftpRowHtml(entry, index, "remote")).join("");
-      remote.querySelectorAll("li[data-index]").forEach((row) => {
-        row.addEventListener("click", () => { state.ftp.remoteSel = state.ftp.remote[Number(row.dataset.index)]; renderFtpLists(); });
-        row.addEventListener("dblclick", () => ftpOpen("remote", Number(row.dataset.index)));
-      });
-    }
-  }
+  ftpUpdateInfo("local");
+  ftpUpdateInfo("remote");
+  ftpUpdateTransferButtons();
+}
+
+function ftpUpdateTransferButtons() {
+  const upload = document.getElementById("ftp-upload");
+  const download = document.getElementById("ftp-download");
+  const site = ftpSite();
+  if (upload) upload.disabled = !site || !state.ftp.localSel;
+  if (download) download.disabled = !site || !state.ftp.remoteSel;
 }
 
 function ftpRowHtml(entry, index, side) {
   const selected = state.ftp[side + "Sel"];
   const active = selected && selected.path === entry.path ? " active" : "";
-  const meta = entry.is_dir ? t("ftp.folder") : humanSize(entry.size);
-  return `<li data-index="${index}" class="${active}"><span class="ftp-icon">${entry.is_dir ? "📁" : "📄"}</span>` +
-    `<span class="ftp-name">${esc(entry.name)}</span><small>${esc(meta)}</small></li>`;
+  const meta = [];
+  meta.push(entry.is_dir ? t("ftp.folder") : humanSize(entry.size));
+  const date = ftpDate(entry.mtime);
+  if (date) meta.push(date);
+  const mode = /^[0-7]{3,4}$/.test(entry.mode || "") ? entry.mode.slice(-3) : "";
+  return `<li class="ftp-row${active}" data-index="${index}" tabindex="-1">` +
+    `<span class="ftp-file-icon ${entry.is_dir ? "dir" : "file"}">${ftpFileIcon(entry)}</span>` +
+    `<span class="ftp-file-main"><span class="ftp-name">${esc(entry.name)}</span>` +
+    `<small>${esc(meta.join(" · "))}</small></span>` +
+    (mode ? `<span class="ftp-mode" title="${esc(t("ftp.perms"))}">${esc(mode)}</span>` : "") +
+    `<button type="button" class="ftp-icon-btn ftp-row-more" title="${esc(t("ftp.more"))}">⋮</button></li>`;
+}
+
+function ftpUpdateInfo(side) {
+  const info = document.getElementById(`ftp-${side}-info`);
+  if (!info) return;
+  const entry = state.ftp[side + "Sel"];
+  if (!entry) { info.textContent = ""; return; }
+  const parts = [entry.name, entry.is_dir ? t("ftp.folder") : humanSize(entry.size)];
+  if (/^[0-7]{3,4}$/.test(entry.mode || "")) parts.push("chmod " + entry.mode.slice(-3));
+  info.textContent = parts.join(" · ");
+  info.title = entry.path || "";
 }
 
 async function ftpLoadLocal(path) {
@@ -1256,11 +1938,14 @@ async function ftpLoadLocal(path) {
   } catch (err) {
     toast(err.message);
   }
-  renderFtpLists();
+  if (state.ftp.connected) renderFtpLists();
 }
 
 async function ftpLoadRemote(path) {
   if (!state.ftp.siteId) { renderFtpLists(); return; }
+  state.ftp.remoteLoading = true;
+  state.ftp.remoteError = "";
+  if (state.ftp.connected) renderFtpLists();
   try {
     const data = await api("/api/ftp/list", { method: "POST", body: { site_id: state.ftp.siteId, path: path || null } });
     state.ftp.remotePath = data.path || "/";
@@ -1268,75 +1953,262 @@ async function ftpLoadRemote(path) {
     state.ftp.remoteSel = null;
   } catch (err) {
     state.ftp.remote = [];
+    state.ftp.remoteError = err.message;
     toast(err.message);
   }
-  renderFtpLists();
+  state.ftp.remoteLoading = false;
+  if (state.ftp.connected) renderFtpLists();
 }
 
-async function ftpOpen(side, index) {
-  const entry = state.ftp[side][index];
+async function ftpReloadSide(side) {
+  if (side === "local") await ftpLoadLocal(state.ftp.localPath);
+  else await ftpLoadRemote(state.ftp.remotePath);
+}
+
+async function ftpOpenEntry(side, entry) {
   if (!entry || !entry.is_dir) return;
   if (side === "local") await ftpLoadLocal(entry.path);
   else await ftpLoadRemote(entry.path);
 }
 
-async function ftpTool(action) {
-  const side = action.startsWith("local") ? "local" : "remote";
-  const name = action.split("-")[1];
-  if (name === "refresh") {
-    if (side === "local") await ftpLoadLocal(state.ftp.localPath);
-    else await ftpLoadRemote(state.ftp.remotePath);
-    return;
-  }
+async function ftpTool(side, name) {
+  if (name === "refresh") { await ftpReloadSide(side); return; }
   if (name === "up") {
-    const current = String(side === "local" ? state.ftp.localPath : state.ftp.remotePath).replace(/\/+$/, "");
-    const index = current.lastIndexOf("/");
-    const parent = index > 0 ? current.slice(0, index) : (side === "remote" ? "/" : current);
-    if (parent === current) return;
+    const current = side === "local" ? state.ftp.localPath : state.ftp.remotePath;
+    const parent = ftpParent(side, current);
+    if (parent === String(current).replace(/\/+$/, "")) return;
     if (side === "local") await ftpLoadLocal(parent);
     else await ftpLoadRemote(parent);
     return;
   }
   if (name === "mkdir") {
-    if (side === "local") { toast(t("ftp.web.local_mkdir_hint")); return; }
-    const folder = window.prompt(t("ftp.mkdir.remote"), "");
-    if (!folder || !folder.trim()) return;
-    try {
-      const target = String(state.ftp.remotePath).replace(/\/+$/, "") + "/" + folder.trim().replace(/^\/+/, "");
-      await api("/api/ftp/mkdir", { method: "POST", body: { site_id: state.ftp.siteId, path: target } });
-      await ftpLoadRemote(state.ftp.remotePath);
-    } catch (err) { toast(err.message); }
-    return;
-  }
-  if (name === "delete") {
-    if (side !== "remote") return;
-    const entry = state.ftp.remoteSel;
-    if (!entry) { toast(t("ftp.select.first")); return; }
-    if (!window.confirm(t("ftp.delete.body", { name: entry.name }))) return;
-    try {
-      await api("/api/ftp/delete", { method: "POST", body: { site_id: state.ftp.siteId, path: entry.path, is_dir: !!entry.is_dir } });
-      await ftpLoadRemote(state.ftp.remotePath);
-    } catch (err) { toast(err.message); }
+    if (side === "remote" && !state.ftp.siteId) { toast(t("ftp.site.none")); return; }
+    ftpMkdirDialog(side);
   }
 }
 
-async function ftpUpload() {
+/* --------------------------------------------------------------- menus d'actions */
+
+function ftpFileMenu(side, entry, x, y) {
+  const items = [];
+  const isLocal = side === "local";
+  const site = ftpSite();
+  if (entry.is_dir) {
+    items.push({ icon: "📂", label: t("ftp.open"), run: () => ftpOpenEntry(side, entry) });
+  }
+  if (isLocal) {
+    items.push({
+      icon: "⤴", label: t("ftp.upload"), disabled: !site,
+      run: () => ftpUploadEntry(entry),
+    });
+  } else {
+    items.push({ icon: "⤵", label: t("ftp.download"), run: () => ftpDownloadEntry(side, entry) });
+  }
+  items.push({ sep: true });
+  items.push({ icon: "＋", label: t("ftp.mkdir"), run: () => ftpMkdirDialog(side) });
+  items.push({ icon: "⟳", label: t("ftp.refresh"), run: () => ftpReloadSide(side) });
+  items.push({ sep: true });
+  items.push({
+    icon: "✏️", label: t("ftp.rename"),
+    run: () => (isLocal ? ftpRenameLocalDialog(entry) : ftpRenameRemoteDialog(entry)),
+  });
+  items.push({
+    icon: "🔑", label: t("ftp.chmod"),
+    run: () => ftpChmodDialog(side, entry),
+  });
+  items.push({ icon: "📋", label: t("ftp.copy_path"), run: () => ftpCopy(entry.path) });
+  if (isLocal) {
+    items.push({
+      icon: "🖥️", label: t("ftp.open_in_manager"),
+      run: () => ftpOpenInManager(entry.is_dir ? entry.path : state.ftp.localPath),
+    });
+  }
+  items.push({ sep: true });
+  items.push({ icon: "🗑️", label: t("ftp.delete"), danger: true, run: () => ftpDeleteEntry(side, entry) });
+  ftpOpenMenu(items, x, y);
+}
+
+function ftpFolderMenu(side, x, y) {
+  const isLocal = side === "local";
+  const path = isLocal ? state.ftp.localPath : state.ftp.remotePath;
+  const atRoot = !path || path === "/" || ftpParent(side, path) === String(path).replace(/\/+$/, "");
+  const items = [
+    { icon: "＋", label: t("ftp.mkdir"), run: () => ftpMkdirDialog(side) },
+    { icon: "↑", label: t("ftp.parent"), disabled: atRoot, run: () => ftpTool(side, "up") },
+    { icon: "⟳", label: t("ftp.refresh"), run: () => ftpReloadSide(side) },
+    { icon: "📋", label: t("ftp.copy_path"), run: () => ftpCopy(path) },
+  ];
+  if (isLocal) {
+    items.push({ icon: "🖥️", label: t("ftp.open_in_manager"), run: () => ftpOpenInManager(path) });
+  } else {
+    items.push({ sep: true });
+    items.push({ icon: "🔌", label: t("ftp.site.test"), run: () => { const site = ftpSite(); if (site) ftpTestSite(site); } });
+  }
+  ftpOpenMenu(items, x, y);
+}
+
+/* ---------------------------------------------------------------- commandes */
+
+function ftpMkdirDialog(side) {
+  const isLocal = side === "local";
+  if (!isLocal && !state.ftp.siteId) { toast(t("ftp.site.none")); return; }
+  ftpPrompt(t(isLocal ? "ftp.mkdir.local" : "ftp.mkdir.remote"), t("ftp.name.placeholder"), "", async (name) => {
+    if (name.includes("/")) { toast(t("ftp.name.invalid")); return; }
+    try {
+      if (isLocal) {
+        await api("/api/ftp/local/mkdir", { method: "POST", body: { path: ftpJoin(state.ftp.localPath, name) } });
+      } else {
+        await api("/api/ftp/mkdir", { method: "POST", body: { site_id: state.ftp.siteId, path: ftpJoin(state.ftp.remotePath, name) } });
+      }
+      await ftpReloadSide(side);
+    } catch (err) { toast(err.message); }
+  }, "📁");
+}
+
+function ftpRenameLocalDialog(entry) {
+  ftpPrompt(t("ftp.rename.title", { name: entry.name }), t("ftp.site.name"), entry.name, async (name) => {
+    if (name === entry.name) return;
+    if (name.includes("/")) { toast(t("ftp.name.invalid")); return; }
+    try {
+      await api("/api/ftp/local/rename", { method: "POST", body: { old: entry.path, new: ftpJoin(ftpParent("local", entry.path), name) } });
+      toast(t("ftp.renamed", { name }));
+      await ftpLoadLocal(state.ftp.localPath);
+    } catch (err) { toast(err.message); }
+  });
+}
+
+function ftpRenameRemoteDialog(entry) {
   if (!state.ftp.siteId) { toast(t("ftp.site.none")); return; }
-  const entry = state.ftp.localSel;
-  if (!entry) { toast(t("ftp.select.first")); return; }
-  if (entry.is_dir) { toast(t("ftp.select.file")); return; }
-  toast(t("ftp.upload.start", { name: entry.name }));
+  ftpPrompt(t("ftp.rename.title", { name: entry.name }), t("ftp.site.name"), entry.name, async (name) => {
+    if (name === entry.name) return;
+    if (name.includes("/")) { toast(t("ftp.name.invalid")); return; }
+    try {
+      await api("/api/ftp/rename", {
+        method: "POST",
+        body: { site_id: state.ftp.siteId, old: entry.path, new: ftpJoin(ftpParent("remote", entry.path), name) },
+      });
+      toast(t("ftp.renamed", { name }));
+      await ftpLoadRemote(state.ftp.remotePath);
+    } catch (err) { toast(err.message); }
+  });
+}
+
+function ftpChmodDialog(side, entry) {
+  const isLocal = side === "local";
+  if (!isLocal && !state.ftp.siteId) { toast(t("ftp.site.none")); return; }
+  const current = /^[0-7]{3,4}$/.test(entry.mode || "") ? entry.mode.slice(-3) : (entry.is_dir ? "755" : "644");
+  const label = (key, text) => `<span class="ftp-chmod-label" title="${esc(text)}">${esc(text)}</span>`;
+  const columns = [
+    ["owner", t("ftp.chmod.owner")],
+    ["group", t("ftp.chmod.group")],
+    ["other", t("ftp.chmod.other")],
+  ];
+  const bits = [["r", t("ftp.chmod.read")], ["w", t("ftp.chmod.write")], ["x", t("ftp.chmod.exec")]];
+  const body =
+    `<p class="ftp-chmod-file">${ftpFileIcon(entry)} <strong>${esc(entry.name)}</strong> <span class="path-label">${esc(entry.path)}</span></p>` +
+    `<div class="ftp-chmod-grid">` +
+    columns.map(([group, title]) => `<div class="ftp-chmod-col"><div class="ftp-chmod-head">${esc(title)}</div>` +
+      bits.map(([bit, tip]) => `<label class="ftp-chmod-box" title="${esc(tip)}">` +
+        `<input type="checkbox" data-chmod="${group}-${bit}">${label(group + bit, bit)}</label>`).join("") +
+      `</div>`).join("") +
+    `</div>` +
+    `<div class="ftp-chmod-row"><label class="ftp-field"><span>${esc(t("ftp.chmod.octal"))}</span>` +
+    `<input type="text" id="ftp-chmod-octal" data-autofocus maxlength="4" value="${esc(current)}" inputmode="numeric"></label>` +
+    `<div class="ftp-presets"><span class="ftp-custom-label">${esc(t("ftp.chmod.presets"))}</span>` +
+    ["644", "755", "600", "700", "775", "777"].map((code) => `<button type="button" class="ftp-preset" data-preset="${code}">${code}</button>`).join("") +
+    `</div></div>`;
+
+  ftpOpenDialog({
+    title: t("ftp.chmod.title", { name: entry.name }),
+    icon: "🔑", confirmLabel: t("common.ok"), body,
+    onOpen: (root) => {
+      const boxes = {};
+      root.querySelectorAll("[data-chmod]").forEach((box) => { boxes[box.dataset.chmod] = box; });
+      const octal = root.querySelector("#ftp-chmod-octal");
+      const boxesFromOctal = (code) => {
+        const clean = String(code || "").replace(/[^0-7]/g, "").slice(-3).padStart(3, "0");
+        columns.forEach(([group], index) => {
+          const value = parseInt(clean[index], 10) || 0;
+          boxes[`${group}-r`].checked = !!(value & 4);
+          boxes[`${group}-w`].checked = !!(value & 2);
+          boxes[`${group}-x`].checked = !!(value & 1);
+        });
+      };
+      const currentOctal = () => columns.map(([group]) => {
+        let value = 0;
+        if (boxes[`${group}-r`].checked) value += 4;
+        if (boxes[`${group}-w`].checked) value += 2;
+        if (boxes[`${group}-x`].checked) value += 1;
+        return String(value);
+      }).join("");
+      boxesFromOctal(current);
+      Object.values(boxes).forEach((box) => box.addEventListener("change", () => {
+        octal.value = currentOctal();
+      }));
+      octal.addEventListener("input", () => {
+        const clean = octal.value.replace(/[^0-7]/g, "").slice(0, 3);
+        if (clean.length === 3) boxesFromOctal(clean);
+      });
+      root.querySelectorAll("[data-preset]").forEach((button) => {
+        button.addEventListener("click", () => {
+          octal.value = button.dataset.preset;
+          boxesFromOctal(button.dataset.preset);
+        });
+      });
+    },
+    onConfirm: async (root) => {
+      const code = String(root.querySelector("#ftp-chmod-octal").value || "").replace(/[^0-7]/g, "");
+      if (code.length < 3) { toast(t("ftp.chmod.octal")); return false; }
+      const mode = "0" + code.slice(-3);
+      try {
+        if (isLocal) {
+          await api("/api/ftp/local/chmod", { method: "POST", body: { path: entry.path, mode } });
+        } else {
+          await api("/api/ftp/chmod", { method: "POST", body: { site_id: state.ftp.siteId, path: entry.path, mode } });
+        }
+        toast(t("ftp.chmod.done", { name: entry.name, mode: code.slice(-3) }));
+        ftpCloseDialog();
+        await ftpReloadSide(side);
+      } catch (err) { toast(err.message); return false; }
+      return true;
+    },
+  });
+}
+
+function ftpDeleteEntry(side, entry) {
+  const isLocal = side === "local";
+  if (!isLocal && !state.ftp.siteId) { toast(t("ftp.site.none")); return; }
+  const body = `<p>${esc(t("ftp.delete.body", { name: entry.name }))}</p>` +
+    (entry.is_dir ? `<p class="ftp-warn">⚠️ ${esc(t("ftp.delete.folder.warn"))}</p>` : "");
+  ftpConfirm(t("ftp.delete.title"), body, t("ftp.delete"), async () => {
+    try {
+      if (isLocal) {
+        await api("/api/ftp/local/delete", { method: "POST", body: { path: entry.path, is_dir: !!entry.is_dir } });
+      } else {
+        await api("/api/ftp/delete", { method: "POST", body: { site_id: state.ftp.siteId, path: entry.path, is_dir: !!entry.is_dir } });
+      }
+      toast(t("ftp.deleted", { name: entry.name }));
+      await ftpReloadSide(side);
+    } catch (err) { toast(err.message); }
+  });
+}
+
+async function ftpUploadEntry(entry) {
+  if (!state.ftp.siteId) { toast(t("ftp.site.none")); return; }
+  const isDir = !!entry.is_dir;
+  toast(t(isDir ? "ftp.upload.folder.start" : "ftp.upload.start", { name: entry.name }));
   try {
-    await api("/api/ftp/upload", { method: "POST", body: { site_id: state.ftp.siteId, local: entry.path, remote_dir: state.ftp.remotePath } });
-    toast(t("ftp.upload.done", { name: entry.name }));
+    await api("/api/ftp/upload", {
+      method: "POST",
+      body: { site_id: state.ftp.siteId, local: entry.path, remote_dir: state.ftp.remotePath },
+    });
+    toast(t(isDir ? "ftp.upload.folder.done" : "ftp.upload.done", { name: entry.name }));
     await ftpLoadRemote(state.ftp.remotePath);
   } catch (err) { toast(err.message); }
 }
 
-async function ftpDownload() {
+async function ftpDownloadEntry(side, entry) {
   if (!state.ftp.siteId) { toast(t("ftp.site.none")); return; }
-  const entry = state.ftp.remoteSel;
-  if (!entry) { toast(t("ftp.select.first")); return; }
   if (entry.is_dir) { toast(t("ftp.select.file")); return; }
   try {
     await api("/api/ftp/download", { method: "POST", body: { site_id: state.ftp.siteId, path: entry.path } });
@@ -1345,63 +2217,11 @@ async function ftpDownload() {
   } catch (err) { toast(err.message); }
 }
 
-function ftpSiteForm(site) {
-  const form = document.getElementById("ftp-site-form");
-  if (!form) return;
-  const editing = site || {};
-  form.classList.remove("hidden");
-  form.dataset.id = editing.id || "";
-  form.innerHTML =
-    `<div class="form-grid">` +
-    `<label>${esc(t("ftp.site.name"))}<input type="text" id="ftp-f-name" value="${esc(editing.name || "")}"></label>` +
-    `<label>${esc(t("ftp.site.host"))}<input type="text" id="ftp-f-host" value="${esc(editing.host || "")}" placeholder="ftp.exemple.org"></label>` +
-    `<label>${esc(t("ftp.site.port"))}<input type="number" id="ftp-f-port" value="${esc(editing.port || 21)}" min="1" max="65535"></label>` +
-    `<label>${esc(t("ftp.site.user"))}<input type="text" id="ftp-f-user" value="${esc(editing.user || "")}"></label>` +
-    `<label>${esc(t("ftp.site.password"))}<input type="password" id="ftp-f-pass" value="" placeholder="${esc(editing.id ? t("ftp.site.pass.keep") : "")}"></label>` +
-    `<label>${esc(t("ftp.site.remote_dir"))}<input type="text" id="ftp-f-dir" value="${esc(editing.remote_dir || "/")}"></label>` +
-    `<label class="check"><input type="checkbox" id="ftp-f-tls" ${editing.tls ? "checked" : ""}> ${esc(t("ftp.site.tls"))}</label>` +
-    `<label class="check"><input type="checkbox" id="ftp-f-passive" ${editing.passive !== false ? "checked" : ""}> ${esc(t("ftp.site.passive"))}</label>` +
-    `</div><div class="inline" style="margin-top:10px">` +
-    `<button type="button" id="ftp-f-save" class="btn primary">${esc(t("common.save"))}</button>` +
-    `<button type="button" id="ftp-f-cancel" class="btn">${esc(t("common.cancel"))}</button></div>`;
-  document.getElementById("ftp-f-save").addEventListener("click", ftpSaveSite);
-  document.getElementById("ftp-f-cancel").addEventListener("click", () => form.classList.add("hidden"));
-}
-
-async function ftpSaveSite() {
-  const form = document.getElementById("ftp-site-form");
-  const body = {
-    id: form.dataset.id || "",
-    name: document.getElementById("ftp-f-name").value.trim(),
-    host: document.getElementById("ftp-f-host").value.trim(),
-    port: parseInt(document.getElementById("ftp-f-port").value, 10) || 21,
-    user: document.getElementById("ftp-f-user").value.trim(),
-    password: document.getElementById("ftp-f-pass").value,
-    remote_dir: document.getElementById("ftp-f-dir").value.trim() || "/",
-    tls: document.getElementById("ftp-f-tls").checked,
-    passive: document.getElementById("ftp-f-passive").checked,
-  };
+async function ftpOpenInManager(path) {
   try {
-    const data = await api("/api/ftp/sites", { method: "POST", body });
-    await loadFtpSites(data.site ? String(data.site.id) : state.ftp.siteId);
-    state.ftp.remotePath = (data.site && data.site.remote_dir) || "/";
-    toast(t("ftp.site.saved"));
-    renderFtpPanel();
-  } catch (err) { toast(err.message); }
-}
-
-async function ftpDeleteSite() {
-  const site = ftpSite();
-  if (!site) return;
-  if (!window.confirm(t("ftp.site.delete.body", { name: site.name || site.host }))) return;
-  try {
-    await api("/api/ftp/sites", { method: "POST", body: { action: "delete", id: site.id } });
-    toast(t("ftp.site.deleted", { name: site.name || site.host }));
-    await loadFtpSites("");
-    state.ftp.remote = [];
-    state.ftp.remoteSel = null;
-    renderFtpPanel();
-  } catch (err) { toast(err.message); }
+    await api("/api/ftp/local/open", { method: "POST", body: { path: path || state.ftp.localPath } });
+    toast(t("ftp.open.done"));
+  } catch (err) { toast(t("ftp.open_folder.fail", { error: err.message })); }
 }
 
 /* --------------------------------------------------------------- torrents */

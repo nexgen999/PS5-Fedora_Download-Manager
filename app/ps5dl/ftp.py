@@ -11,6 +11,8 @@ import ftplib
 import json
 import os
 import posixpath
+import shutil
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -22,18 +24,44 @@ from . import paths
 ChangeCallback = Callable[[], None]
 
 
+def _clean_color(value: Any) -> str:
+    """Couleur d'accent d'un site : vide (couleur de l'app) ou #rrggbb."""
+    text = str(value or "").strip().lower()
+    if len(text) == 7 and text.startswith("#") and all(ch in "0123456789abcdef" for ch in text[1:]):
+        return text
+    return ""
+
+
 class FtpError(RuntimeError):
     """Erreur FTP, message lisible par l'utilisateur."""
 
 
-def _entry(name: str, full: str, size: int = 0, mtime: int = 0, is_dir: bool = False) -> dict[str, Any]:
+def _entry(
+    name: str,
+    full: str,
+    size: int = 0,
+    mtime: int = 0,
+    is_dir: bool = False,
+    mode: str = "",
+) -> dict[str, Any]:
     return {
         "name": name,
         "path": full,
         "size": int(size or 0),
         "mtime": int(mtime or 0),
         "is_dir": bool(is_dir),
+        "mode": str(mode or ""),
     }
+
+
+def _normalize_mode(mode: Any) -> str:
+    """Code de permissions octal (ex. 644 → 0644), sinon FtpError."""
+    text = str(mode or "").strip().lower()
+    if text.startswith("0o"):
+        text = text[2:]
+    if not text or any(ch not in "01234567" for ch in text) or len(text) > 4:
+        raise FtpError("Code de permissions invalide (ex. 644 ou 0755)")
+    return text.zfill(4) if len(text) >= 3 else text[-4:].zfill(4)
 
 
 class FtpManager:
@@ -113,6 +141,8 @@ class FtpManager:
             "passive": bool(entry.get("passive", True)),
             "remote_dir": str(entry.get("remote_dir") or "/"),
             "local_dir": str(entry.get("local_dir") or ""),
+            "icon": str(entry.get("icon") or "🌐"),
+            "color": str(entry.get("color") or ""),
         }
 
     def sites(self, mask: bool = True) -> list[dict[str, Any]]:
@@ -120,8 +150,8 @@ class FtpManager:
             entries = [self._clean_site(entry) for entry in self._load()]
         if mask:
             for entry in entries:
+                entry["has_password"] = bool(entry["password"])
                 entry["password"] = ""
-                entry["has_password"] = bool(entry["id"])
         return entries
 
     def site(self, site_id: str | None) -> dict[str, Any]:
@@ -169,6 +199,8 @@ class FtpManager:
                     "passive": bool(data.get("passive", True)),
                     "remote_dir": str(data.get("remote_dir") or existing.get("remote_dir") or "/"),
                     "local_dir": str(data.get("local_dir") or existing.get("local_dir") or ""),
+                    "icon": str(data.get("icon") or existing.get("icon") or "🌐").strip()[:8] or "🌐",
+                    "color": _clean_color(data.get("color") if "color" in data else existing.get("color")),
                 }
             )
             if existing:
@@ -178,6 +210,15 @@ class FtpManager:
             self._write(sites)
         self._say()
         return self._clean_site(cleaned)
+
+    def duplicate_site(self, site_id: str) -> dict[str, Any]:
+        """Copie un site (même mot de passe) sous un nouveau nom."""
+        original = self.site(site_id)
+        copy = dict(original)
+        copy.pop("has_password", None)
+        copy["id"] = ""
+        copy["name"] = f"{original.get('name') or original.get('host')} (copie)"
+        return self.save_site(copy)
 
     def delete_site(self, site_id: str) -> bool:
         with self._lock:
@@ -210,7 +251,7 @@ class FtpManager:
             except Exception:  # noqa: BLE001
                 pass
             return client
-        except (ftplib.all_errors, OSError) as exc:
+        except (*ftplib.all_errors, OSError) as exc:
             raise FtpError(f"Connexion FTP impossible : {exc}") from exc
 
     @staticmethod
@@ -231,7 +272,7 @@ class FtpManager:
             return action(client)
         except FtpError:
             raise
-        except (ftplib.all_errors, OSError) as exc:
+        except (*ftplib.all_errors, OSError) as exc:
             raise FtpError(str(exc)) from exc
         finally:
             self._close(client)
@@ -263,6 +304,7 @@ class FtpManager:
                         stat.st_size if child.is_file() else 0,
                         int(stat.st_mtime),
                         child.is_dir(),
+                        format(stat.st_mode & 0o7777, "04o"),
                     )
                 )
         except OSError as exc:
@@ -305,7 +347,16 @@ class FtpManager:
                         size = int(facts.get("size") or 0)
                     except ValueError:
                         size = 0
-                    entries.append(_entry(name, posixpath.join(remote, name), size, mtime, is_dir))
+                    mode = str(facts.get("unix.mode") or "").strip().lower()
+                    if mode.startswith("0o"):
+                        mode = mode[2:]
+                    if mode.isdigit() and len(mode) <= 4:
+                        mode = mode.zfill(4)
+                    else:
+                        mode = ""
+                    entries.append(
+                        _entry(name, posixpath.join(remote, name), size, mtime, is_dir, mode)
+                    )
             except ftplib.error_perm:
                 client.cwd(remote)
                 names = client.nlst()
@@ -340,12 +391,60 @@ class FtpManager:
 
         def action(client: ftplib.FTP) -> bool:
             if is_dir:
-                client.rmd(remote)
+                self._delete_tree(client, remote)
             else:
                 client.delete(remote)
             return True
 
         return bool(self._with_client(site_id, action))
+
+    def _delete_tree(self, client: ftplib.FTP, remote: str) -> None:
+        """Supprime un dossier distant et tout son contenu."""
+        try:
+            listing = list(client.mlsd(remote))
+            for name, facts in listing:
+                if name in (".", ".."):
+                    continue
+                child = posixpath.join(remote, name)
+                if str(facts.get("type") or "") in ("dir", "cdir", "pdir"):
+                    self._delete_tree(client, child)
+                else:
+                    client.delete(child)
+            client.rmd(remote)
+            return
+        except ftplib.error_perm:
+            pass
+        # Repli sans MLSD : liste simple, puis suppression récursive.
+        client.cwd(remote)
+        names = client.nlst()
+        for full in names:
+            name = posixpath.basename(full.rstrip("/"))
+            if name in ("", ".", ".."):
+                continue
+            child = posixpath.join(remote, name)
+            try:
+                client.delete(child)
+            except ftplib.error_perm:
+                self._delete_tree(client, child)
+        client.cwd("/")
+        client.rmd(remote)
+
+    def chmod_remote(self, site_id: str, path: str, mode: Any) -> str:
+        """Change les permissions d'un fichier ou dossier distant (SITE CHMOD)."""
+        remote = self._normalize_remote(path)
+        if remote == "/":
+            raise FtpError("Impossible de changer les permissions de la racine")
+        code = _normalize_mode(mode)
+        try:
+            self._with_client(site_id, lambda client: client.sendcmd(f"SITE CHMOD {code} {remote}"))
+        except FtpError as exc:
+            raise FtpError(
+                f"Le serveur refuse le changement de permissions ({exc})"
+            ) from exc
+        return code
+
+    def test_site(self, site_id: str) -> str:
+        return str(self._with_client(site_id, lambda client: client.pwd()))
 
     def rename_remote(self, site_id: str, old: str, new: str) -> str:
         source = self._normalize_remote(old)
@@ -353,8 +452,65 @@ class FtpManager:
         self._with_client(site_id, lambda client: client.rename(source, destination))
         return destination
 
-    def test_site(self, site_id: str) -> str:
-        return str(self._with_client(site_id, lambda client: client.pwd()))
+    # ---------------------------------------------------------- opérations locales
+    def mkdir_local(self, path: str) -> str:
+        target = Path(path).expanduser()
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise FtpError(f"Création du dossier impossible : {exc}") from exc
+        return str(target)
+
+    def delete_local(self, path: str, is_dir: bool = False) -> bool:
+        target = Path(path).expanduser()
+        if not target.exists() and not target.is_symlink():
+            raise FtpError(f"Élément introuvable : {target}")
+        try:
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target)
+            else:
+                target.unlink()
+        except OSError as exc:
+            raise FtpError(f"Suppression impossible : {exc}") from exc
+        return True
+
+    def rename_local(self, old: str, new: str) -> str:
+        source = Path(old).expanduser()
+        destination = Path(new).expanduser()
+        if not source.exists():
+            raise FtpError(f"Élément introuvable : {source}")
+        if destination.exists():
+            raise FtpError(f"Un élément porte déjà ce nom : {destination.name}")
+        try:
+            source.rename(destination)
+        except OSError as exc:
+            raise FtpError(f"Renommage impossible : {exc}") from exc
+        return str(destination)
+
+    def chmod_local(self, path: str, mode: Any) -> str:
+        target = Path(path).expanduser()
+        if not target.exists():
+            raise FtpError(f"Élément introuvable : {target}")
+        code = _normalize_mode(mode)
+        try:
+            os.chmod(target, int(code[-4:], 8))
+        except OSError as exc:
+            raise FtpError(f"Changement de permissions impossible : {exc}") from exc
+        return code
+
+    def open_local(self, path: str) -> str:
+        target = Path(path).expanduser()
+        if not target.is_dir():
+            raise FtpError(f"Dossier local introuvable : {target}")
+        try:
+            subprocess.Popen(
+                ["xdg-open", str(target)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError as exc:
+            raise FtpError(f"Impossible d'ouvrir le dossier : {exc}") from exc
+        return str(target)
 
     # ---------------------------------------------------------------- transfert
     def download_spec(self, site_id: str, remote_path: str) -> dict[str, str]:
@@ -398,5 +554,47 @@ class FtpManager:
                     progress(0, size)
                 client.storbinary(f"STOR {source.name}", handle, callback=lambda n: progress(n, size) if progress else None)
             return target
+
+        return str(self._with_client(site_id, action))
+
+    def upload_tree(
+        self,
+        site_id: str,
+        local_path: str,
+        remote_dir: str = "/",
+        progress: Callable[[int, int | None], None] | None = None,
+    ) -> str:
+        """Envoie un fichier ou un dossier local complet sur le serveur."""
+        source = Path(local_path).expanduser()
+        if source.is_file():
+            return self.upload(site_id, str(source), remote_dir, progress)
+        if not source.is_dir():
+            raise FtpError(f"Fichier local introuvable : {source}")
+        base = self._normalize_remote(remote_dir)
+        target_dir = posixpath.join(base, source.name)
+
+        def action(client: ftplib.FTP) -> str:
+            for folder, _dirs, files in os.walk(source):
+                relative = Path(folder).relative_to(source)
+                remote_folder = (
+                    target_dir
+                    if str(relative) == "."
+                    else posixpath.join(target_dir, str(relative).replace(os.sep, "/"))
+                )
+                try:
+                    client.cwd(remote_folder)
+                except ftplib.error_perm:
+                    client.mkd(remote_folder)
+                    client.cwd(remote_folder)
+                for name in files:
+                    handle_path = Path(folder) / name
+                    size = handle_path.stat().st_size
+                    with handle_path.open("rb") as handle:
+                        client.storbinary(
+                            f"STOR {name}",
+                            handle,
+                            callback=(lambda n, total=size: progress(n, total) if progress else None),
+                        )
+            return target_dir
 
         return str(self._with_client(site_id, action))

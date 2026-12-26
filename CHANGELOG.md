@@ -6,6 +6,26 @@ Seul l'auteur décide du passage à 0.1.0, 0.2.0…
 La version est dans app/version.txt (source unique).
 -->
 
+## 0.0.6 — 26/12/2026
+
+### FTP repensé en deux étapes
+
+- **Gestionnaire de serveurs** : belles tuiles ou liste compacte (au choix,
+  mémorisé), recherche, icône personnalisable (emoji) et couleur d'accent.
+  Ajout, modification, test de connexion, duplication, suppression, copie de
+  l'adresse ; clic droit ou menu ⋯ animé sur chaque serveur.
+- **Explorateur** après **Connecter** : volets local et distant avec fil
+  d'Ariane, icônes par type de fichier, taille, date, permissions, bouton ⋮
+  et **clic droit** pour toutes les commandes : ouvrir, envoyer, télécharger,
+  nouveau dossier, actualiser, renommer, **permissions (chmod)** avec cases
+  r/w/x, code octal et préréglages, copier le chemin, ouvrir dans le
+  gestionnaire de fichiers, supprimer.
+- Envoi et suppression de **dossiers** complets ; création, renommage,
+  chmod et suppression côté local aussi.
+- Menus popup et fenêtres animés, raccourcis Entrée / F2 / Suppr / Échap.
+- Correction : les erreurs réseau FTP s'affichent avec un message lisible
+  (avant : erreur interne sur une connexion refusée).
+
 ## 0.0.5 — 26/12/2026
 
 ### Correction : paquet libtorrent sur Fedora

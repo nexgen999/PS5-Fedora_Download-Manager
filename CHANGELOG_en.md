@@ -6,6 +6,25 @@ Only the author decides when to move to 0.1.0, 0.2.0…
 The version lives in app/version.txt (single source).
 -->
 
+## 0.0.6 — 2026-12-26
+
+### FTP redesigned in two steps
+
+- **Server manager**: nice tiles or compact list (your choice, remembered),
+  search, custom icon (emoji) and accent color. Add, edit, test connection,
+  duplicate, delete, copy address; right-click or animated ⋯ menu on each
+  server.
+- **Explorer** after **Connect**: local and remote panes with breadcrumbs,
+  file-type icons, size, date, permissions, ⋮ button and **right-click** for
+  every command: open, upload, download, new folder, refresh, rename,
+  **permissions (chmod)** with r/w/x boxes, octal code and presets, copy path,
+  open in file manager, delete.
+- Uploading and deleting whole **folders**; local create, rename, chmod and
+  delete too.
+- Animated popup menus and windows, Enter / F2 / Del / Esc shortcuts.
+- Fix: FTP network errors now show a readable message (before: internal
+  error on a refused connection).
+
 ## 0.0.5 — 2026-12-26
 
 ### Fix: libtorrent package on Fedora

@@ -4,7 +4,7 @@ Cette documentation complète la présentation du [README](../../README.md).
 Elle est en français ; la version anglaise est dans
 [docs/en/guide.md](../en/guide.md).
 
-Version de l'application : **0.0.5**.
+Version de l'application : **0.0.6**.
 
 ## 1. Présentation
 
@@ -52,7 +52,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 
 - **RPM** : `ps5-download-manager-<version>.rpm` (ou `-latest.rpm`) dans les
   releases GitHub. Installation :
-  `sudo dnf install ./ps5-download-manager-0.0.5-1.fc41.noarch.rpm`.
+  `sudo dnf install ./ps5-download-manager-0.0.6-1.fc41.noarch.rpm`.
 - **AppImage légère** : `ps5-download-manager-<version>-x86_64.AppImage`.
   Rends-la exécutable et lance-la. Elle contient l'application et utilise
   Python 3 et GTK 4 du système ; si un paquet manque, l'application l'installe.
@@ -85,7 +85,7 @@ icônes, la page web, la version et la licence. Jamais la documentation.
 ### 4.1 En-tête
 
 - **Au centre** : l'icône et le titre de l'application.
-- **À droite** : la version (`v0.0.5`), le bouton de mise à jour (icône de
+- **À droite** : la version (`v0.0.6`), le bouton de mise à jour (icône de
   flèche), l'icône du terminal.
 
 ### 4.2 Barre latérale
@@ -312,25 +312,48 @@ d'hébergeur.
 
 ### FTP
 
-L'onglet **FTP** contient un gestionnaire de sites : **Nouveau site** demande
-un nom, le serveur, le port, l'utilisateur, le mot de passe, le chiffrement
-FTPS, le mode passif et le dossier distant de départ. Les mots de passe sont
-enregistrés dans `~/.local/state/ps5-download-manager/ftp_sites.json`
-(permissions 600) et ne sont jamais renvoyés à la page web.
+L'onglet **FTP** fonctionne en deux temps.
 
-Sous le gestionnaire, la vue en deux volets (qui prend toute la largeur de la
-fenêtre, en parts égales) montre les dossiers **locaux** à
-gauche et les dossiers **distants** à droite :
+**1. Les serveurs.** Une grille de **tuiles** (ou une **liste**, au choix avec
+le sélecteur ▦ / ☰, mémorisé par le navigateur), une recherche, et un bouton
+**Nouveau site**. Chaque serveur a une icône (emoji par défaut ou
+personnalisée) et une couleur d'accent. La fenêtre d'ajout / modification
+demande un nom, le serveur, le port, l'utilisateur, le mot de passe, le
+chiffrement FTPS, le mode passif, le dossier distant de départ, l'icône et la
+couleur ; retrouve aussi **Tester la connexion**. Un clic droit sur une tuile
+(ou le bouton ⋯) ouvre le menu : **Connecter**, **Tester la connexion**,
+**Modifier**, **Dupliquer**, **Copier l'adresse**, **Supprimer**. Un
+double-clic sur un serveur se connecte directement.
 
-- double-clique un dossier pour l'ouvrir, flèche ↑ pour remonter ;
-- sélectionne un fichier local puis **Envoyer** (→) pour l'envoyer sur le
-  serveur ;
-- sélectionne un fichier distant puis **Télécharger** (←) pour l'ajouter au
-  gestionnaire de téléchargements (onglet Téléchargements) ;
-- **Nouveau dossier** et **Supprimer** agissent sur le volet concerné.
+**2. L'explorateur.** Après **Connecter**, la page montre les dossiers
+**locaux** à gauche et les **distants** à droite, avec un fil d'Ariane
+cliquable dans chaque volet :
 
-Les adresses `ftp://` directes restent acceptées dans le champ d'ajout des
-téléchargements.
+- chaque ligne a une icône selon le type de fichier, sa taille, sa date et
+  son code de permissions, et un bouton **⋮** qui ouvre le menu d'actions ;
+- un **clic droit** sur un fichier ou dossier (ou sur le vide du dossier)
+  ouvre le même menu animé : **Ouvrir**, **Télécharger** / **Envoyer**,
+  **Nouveau dossier**, **Actualiser**, **Renommer**, **Permissions (chmod)**,
+  **Copier le chemin**, **Ouvrir dans le gestionnaire de fichiers** (local),
+  **Supprimer** ;
+- **Permissions (chmod)** : cases Lecture / Écriture / Exécution pour
+  Propriétaire, Groupe et Autres, ou code octal direct, avec les préréglages
+  644, 755, 600, 700, 775, 777. En distant, la commande `SITE CHMOD` est
+  envoyée au serveur (si celui-ci la refuse, un message clair s'affiche) ;
+- **Envoyer** (⤴) envoie le fichier ou le dossier local sélectionné dans le
+  dossier distant affiché ; **Télécharger** (⤵) ajoute le fichier distant au
+  gestionnaire de téléchargements ;
+- **Supprimer** demande confirmation ; pour un dossier, tout son contenu
+  part avec lui ;
+- raccourcis clavier : **Entrée** ouvre le dossier sélectionné, **F2** le
+  renomme, **Suppr** le supprime, **Échap** ferme le menu ou la fenêtre.
+
+L'icône ← en haut à gauche ramène à la liste des serveurs.
+
+Les mots de passe sont enregistrés dans
+`~/.local/state/ps5-download-manager/ftp_sites.json` (permissions 600) et ne
+sont jamais renvoyés à la page web. Les adresses `ftp://` directes restent
+acceptées dans le champ d'ajout des téléchargements.
 
 ### Torrents
 

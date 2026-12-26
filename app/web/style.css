@@ -398,35 +398,304 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .empty-cell { text-align: center; color: var(--muted); padding: 24px 12px; }
 
 /* ------------------------------------------------------------------------- FTP */
-.ftp-panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.ftp-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.path-label { font-size: 12px; color: var(--muted); font-family: "DejaVu Sans Mono", ui-monospace, monospace; word-break: break-all; }
-.ftp-tools { margin-bottom: 2px; }
-.ftp-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  min-height: 220px;
-  max-height: 46vh;
-  overflow: auto;
-  background: var(--panel-soft);
+.ftp-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.ftp-top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ftp-search { position: relative; display: flex; align-items: center; }
+.ftp-search input { width: 220px; padding-inline-start: 34px; border-radius: 999px; }
+.ftp-search-icon { position: absolute; inset-inline-start: 12px; font-size: 13px; opacity: 0.65; pointer-events: none; }
+.ftp-seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-soft); }
+.ftp-seg button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.ftp-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
-.ftp-list li:last-child { border-bottom: 0; }
-.ftp-list li:hover { background: var(--panel); }
-.ftp-list li.active { background: var(--accent); color: var(--accent-text); }
-.ftp-list li.active small { color: inherit; opacity: 0.85; }
-.ftp-list li small { margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
-.ftp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ftp-form { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+.ftp-seg button:hover { color: var(--text); }
+.ftp-seg button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
+.ftp-sites-bar { display: flex; align-items: center; gap: 8px; margin-top: -6px; }
+
+/* Icône de site personnalisable */
+.ftp-site-icon {
+  width: 48px; height: 48px; border-radius: 14px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 24px; line-height: 1;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.ftp-site-icon.custom {
+  background: color-mix(in srgb, var(--site-color) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--site-color) 45%, transparent);
+}
+.ftp-site-icon.small { width: 38px; height: 38px; border-radius: 11px; font-size: 19px; }
+
+/* Vues : tuiles */
+.ftp-sites.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.ftp-site-card {
+  position: relative; display: flex; flex-direction: column; gap: 12px;
+  padding: 18px 16px 16px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); cursor: default; min-width: 0;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.ftp-site-card:hover, .ftp-site-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 2px 4px rgba(16, 24, 40, 0.06), 0 14px 30px rgba(16, 24, 40, 0.12);
+  outline: none;
+}
+.ftp-card-top { display: flex; align-items: center; gap: 12px; min-width: 0; padding-inline-end: 26px; }
+.ftp-card-title { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ftp-card-title strong { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-card-title small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-card-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ftp-tag { font-size: 11.5px; padding: 2px 8px; }
+.ftp-tag.tls { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.ftp-tag.path { font-family: "DejaVu Sans Mono", ui-monospace, monospace; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-card-actions { display: flex; gap: 6px; margin-top: auto; }
+.ftp-card-actions .btn.primary { flex: 1; }
+.ftp-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border-radius: 9px; flex: none;
+  border: 1px solid transparent; background: transparent; color: var(--text);
+  font-size: 15px; cursor: pointer; line-height: 1;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+.ftp-icon-btn:hover { background: var(--panel-soft); border-color: var(--border); }
+.ftp-icon-btn:active { transform: scale(0.92); }
+.ftp-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ftp-site-more { position: absolute; top: 10px; inset-inline-end: 8px; color: var(--muted); }
+
+/* Vues : liste */
+.ftp-sites.list { display: flex; flex-direction: column; gap: 8px; }
+.ftp-site-row {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04); min-width: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ftp-site-row:hover, .ftp-site-row:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); outline: none; }
+.ftp-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ftp-row-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-row-main small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-row-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.ftp-row-actions { display: flex; gap: 4px; align-items: center; }
+
+/* État vide */
+.ftp-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 40px 20px; }
+.ftp-empty h2 { margin: 6px 0 0; }
+.ftp-empty .btn { margin-top: 10px; }
+.ftp-empty-art {
+  width: 74px; height: 74px; border-radius: 22px; display: flex; align-items: center; justify-content: center;
+  font-size: 36px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* Barre de connexion */
+.ftp-conn { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; }
+.ftp-conn-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 160px; }
+.ftp-conn-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-conn-text small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-conn-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ok); font-weight: 600; }
+.ftp-conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); animation: ftp-pulse 2.2s ease-in-out infinite; }
+.ftp-conn-actions { display: flex; gap: 6px; margin-inline-start: auto; }
+@keyframes ftp-pulse { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 28%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 8%, transparent); } }
+
+/* Explorateur en deux volets */
+.ftp-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.ftp-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; }
+.ftp-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ftp-pane-title { display: flex; align-items: center; gap: 8px; }
+.ftp-pane-title h2 { margin: 0; }
+.ftp-pane-dot { width: 9px; height: 9px; border-radius: 50%; }
+.ftp-pane-dot.local { background: #26a269; }
+.ftp-pane-dot.remote { background: var(--accent); }
+.ftp-pane-tools { display: flex; align-items: center; gap: 2px; }
+.ftp-pane-tools .ftp-icon-btn { color: var(--muted); }
+.ftp-pane-tools .ftp-icon-btn:hover { color: var(--text); }
+.path-label { font-size: 12px; color: var(--muted); font-family: "DejaVu Sans Mono", ui-monospace, monospace; word-break: break-all; }
+.ftp-crumbs {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 5px 8px;
+  border-radius: 10px; background: var(--panel-soft); border: 1px solid var(--border);
+  min-height: 34px; font-size: 12.5px;
+}
+.ftp-crumb {
+  border: 0; background: transparent; color: var(--text); padding: 3px 6px; border-radius: 7px;
+  font-size: 12.5px; cursor: pointer; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+.ftp-crumb:hover { background: var(--accent-soft); color: var(--accent); }
+.ftp-crumb-sep { color: var(--muted); font-size: 12px; opacity: 0.7; }
+.ftp-list {
+  list-style: none; margin: 0; padding: 4px;
+  border: 1px solid var(--border); border-radius: 12px;
+  min-height: 240px; max-height: 48vh; overflow: auto;
+  background: var(--panel-soft); display: flex; flex-direction: column; gap: 1px;
+  outline: none;
+}
+.ftp-list:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.ftp-row {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px;
+  cursor: pointer; min-width: 0; user-select: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ftp-row:hover { background: var(--panel); }
+.ftp-row.active { background: var(--accent); color: var(--accent-text); }
+.ftp-row.active small, .ftp-row.active .ftp-mode { color: inherit; opacity: 0.85; }
+.ftp-row.active .ftp-row-more { color: inherit; }
+.ftp-row.active .ftp-row-more:hover { background: rgba(255, 255, 255, 0.2); border-color: transparent; }
+.ftp-file-icon {
+  width: 32px; height: 32px; border-radius: 9px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 16px;
+  background: var(--panel); box-shadow: inset 0 0 0 1px var(--border);
+}
+.ftp-row.active .ftp-file-icon { background: rgba(255, 255, 255, 0.18); box-shadow: none; }
+.ftp-file-icon.dir { background: var(--accent-soft); box-shadow: none; }
+.ftp-row.active .ftp-file-icon.dir { background: rgba(255, 255, 255, 0.2); }
+.ftp-file-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.ftp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.ftp-file-main small { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-mode {
+  flex: none; font-family: "DejaVu Sans Mono", ui-monospace, monospace; font-size: 11.5px;
+  color: var(--muted); padding: 2px 6px; border-radius: 6px; background: var(--panel);
+  border: 1px solid var(--border);
+}
+.ftp-row.active .ftp-mode { background: rgba(255, 255, 255, 0.16); border-color: transparent; }
+.ftp-row-more { width: 28px; height: 28px; color: var(--muted); flex: none; }
+.ftp-empty-cell { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); padding: 26px 12px; font-size: 13.5px; }
+.ftp-empty-cell.ftp-error { color: var(--danger); }
+.ftp-spinner {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  border: 2px solid var(--border); border-top-color: var(--accent);
+  animation: ftp-spin 0.8s linear infinite;
+}
+@keyframes ftp-spin { to { transform: rotate(360deg); } }
+.ftp-pane-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.ftp-sel-info { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Menus popup animés */
+.ftp-menu {
+  position: fixed; z-index: 120; min-width: 210px; max-width: 300px; padding: 6px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: 0 4px 10px rgba(16, 24, 40, 0.12), 0 18px 42px rgba(16, 24, 40, 0.2);
+  display: flex; flex-direction: column; gap: 1px;
+  opacity: 0; transform: scale(0.9) translateY(-4px);
+  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.ftp-menu.open { opacity: 1; transform: none; }
+.ftp-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text);
+  font-size: 13.5px; text-align: start; cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, transform 0.1s ease;
+}
+.ftp-menu-item:hover:not(:disabled), .ftp-menu-item:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+.ftp-menu-item:active:not(:disabled) { transform: scale(0.98); }
+.ftp-menu-item:disabled { opacity: 0.42; cursor: default; }
+.ftp-menu-item.danger { color: var(--danger); }
+.ftp-menu-item.danger:hover:not(:disabled), .ftp-menu-item.danger:focus-visible { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.ftp-menu-icon { width: 20px; text-align: center; flex: none; font-size: 14px; }
+.ftp-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+
+/* Dialogues (modales) animés */
+.ftp-overlay {
+  position: fixed; inset: 0; z-index: 140; padding: 20px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(12, 18, 30, 0.45); backdrop-filter: blur(3px);
+  opacity: 0; transition: opacity 0.18s ease;
+}
+.ftp-overlay.open { opacity: 1; }
+.ftp-modal {
+  width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 18px; box-shadow: 0 24px 60px rgba(8, 15, 28, 0.35);
+  transform: translateY(14px) scale(0.96); opacity: 0;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.18s ease;
+}
+.ftp-overlay.open .ftp-modal { transform: none; opacity: 1; }
+.ftp-modal-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 6px 20px; }
+.ftp-modal-head h2 { margin: 0; font-size: 17px; flex: 1; min-width: 0; }
+.ftp-modal-icon { font-size: 18px; }
+.ftp-modal-body { padding: 8px 20px 12px; display: flex; flex-direction: column; gap: 12px; }
+.ftp-modal-body p { margin: 0; }
+.ftp-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 18px; border-top: 1px solid var(--border); }
+.ftp-warn { color: var(--warn); font-size: 13px; }
+
+/* Formulaire de site */
+.ftp-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+.ftp-site-preview {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px;
+  background: var(--panel-soft); border: 1px solid var(--border);
+}
+.ftp-site-preview div { display: flex; flex-direction: column; min-width: 0; }
+.ftp-site-preview strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-site-preview small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftp-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 14px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; }
 .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .form-grid label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.ftp-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ftp-toggle {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--panel-soft); font-size: 13px; cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.ftp-toggle:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--accent-soft); }
+.ftp-toggle input { width: 17px; height: 17px; }
+.ftp-custom-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ftp-custom-label { font-size: 12px; color: var(--muted); min-width: 84px; }
+.ftp-icon-picker { display: flex; flex-wrap: wrap; gap: 5px; }
+.ftp-icon-choice {
+  width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-soft);
+  font-size: 17px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.ftp-icon-choice:hover { transform: translateY(-1px); border-color: var(--accent); }
+.ftp-icon-choice.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); }
+.ftp-icon-input { width: 58px; text-align: center; padding: 6px 4px; }
+.ftp-color-picker { display: flex; flex-wrap: wrap; gap: 7px; }
+.ftp-color-choice {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted);
+  background: var(--panel-soft);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.ftp-color-choice:hover { transform: scale(1.1); }
+.ftp-color-choice.active { border-color: var(--text); transform: scale(1.12); }
+.ftp-test-line { font-size: 13px; color: var(--muted); }
+.ftp-test-line.ok { color: var(--ok); }
+.ftp-test-line.err { color: var(--danger); }
+.ftp-test-btn { align-self: flex-start; }
+
+/* Boîte de dialogue chmod */
+.ftp-chmod-file { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ftp-chmod-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ftp-chmod-col { border: 1px solid var(--border); border-radius: 12px; padding: 8px; background: var(--panel-soft); display: flex; flex-direction: column; gap: 4px; }
+.ftp-chmod-head { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); text-align: center; margin-bottom: 2px; }
+.ftp-chmod-box {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+  font-size: 13px; transition: background 0.12s ease;
+}
+.ftp-chmod-box:hover { background: var(--panel); }
+.ftp-chmod-box input { width: 17px; height: 17px; }
+.ftp-chmod-box:has(input:checked) { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.ftp-chmod-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.ftp-chmod-row .ftp-field { flex: 0 0 150px; }
+.ftp-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ftp-presets .ftp-custom-label { min-width: 0; }
+.ftp-preset {
+  padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-soft);
+  color: var(--text); font-family: "DejaVu Sans Mono", ui-monospace, monospace; font-size: 12.5px; cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.ftp-preset:hover { border-color: var(--accent); background: var(--accent-soft); }
+.ftp-loading { animation: ftp-fade 1.4s ease-in-out infinite; }
+@keyframes ftp-fade { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 @media (max-width: 820px) {
   .ftp-panes { grid-template-columns: 1fr; }
+  .ftp-search input { width: 100%; }
+  .ftp-top-actions { width: 100%; }
+  .ftp-search { flex: 1 1 160px; }
+  .ftp-sites.tiles { grid-template-columns: 1fr; }
+  .ftp-row-tags { display: none; }
 }
 
 /* ---------------------------------------------------------------- tableau de bord */

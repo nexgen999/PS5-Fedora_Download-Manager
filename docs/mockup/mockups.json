@@ -23,12 +23,12 @@
     {
       "source": "web-ftp-fr.png",
       "output": "mockup-web-ftp.png",
-      "title": "FTP (deux volets)"
+      "title": "FTP · Explorateur (local / distant)"
     },
     {
       "source": "web-ftp-en.png",
       "output": "mockup-web-ftp-en.png",
-      "title": "FTP (two panes)"
+      "title": "FTP · Explorer (local / remote)"
     },
     {
       "source": "web-torrents-fr.png",
@@ -84,6 +84,26 @@
       "source": "web-rtl-ar.png",
       "output": "mockup-web-rtl.png",
       "title": "Arabe (droite à gauche)"
+    },
+    {
+      "source": "web-ftp-sites-fr.png",
+      "output": "mockup-web-ftp-sites.png",
+      "title": "FTP · Serveurs (tuiles)"
+    },
+    {
+      "source": "web-ftp-sites-en.png",
+      "output": "mockup-web-ftp-sites-en.png",
+      "title": "FTP · Servers (tiles)"
+    },
+    {
+      "source": "web-ftp-chmod-fr.png",
+      "output": "mockup-web-ftp-chmod.png",
+      "title": "FTP · Permissions (chmod)"
+    },
+    {
+      "source": "web-ftp-file-menu-en.png",
+      "output": "mockup-web-ftp-menu-en.png",
+      "title": "FTP · Action menu"
     }
   ]
 }

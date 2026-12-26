@@ -5,7 +5,7 @@
 <h1 align="center">PS5 Fedora - Download Manager</h1>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.0.5-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-0.0.6-blue">
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-green">
   <img alt="Fedora" src="https://img.shields.io/badge/Fedora-41%2B-51A2DA?logo=fedora&logoColor=white">
   <img alt="GTK 4" src="https://img.shields.io/badge/GTK-4-4A90D9?logo=gtk&logoColor=white">
@@ -39,9 +39,13 @@ App-specific features:
 - **Destination folder** set in Settings.
 - Desktop **notifications** when a download finishes.
 - **History**: dedicated page, kept between two launches.
-- **FTP**: dedicated tab with site manager and two-pane view (local folders on
-  the left, server on the right), upload and download, folders, delete. Direct
-  `ftp://` addresses still work.
+- **FTP**: dedicated tab in two steps. First a server manager in **tiles** or
+  **list** view (search, custom icon and color, connect, test, edit,
+  duplicate, delete). Once connected, a two-pane explorer (local / remote)
+  with breadcrumbs, animated action menus (right-click or ⋮ button on each
+  row), **rename**, **chmod** (r/w/x boxes or octal code), upload / download
+  (files and folders), new folder, delete, copy path. Direct `ftp://`
+  addresses still work.
 - **Torrents**: dedicated tab with table, magnet links and `.torrent` files
   (libtorrent), pause, resume, remove.
 - **Video and streaming**: YouTube and every site supported by **yt-dlp**,
@@ -60,9 +64,13 @@ App-specific features:
   <img src="docs/screenshots/mockup-web-en.png" width="820" alt="Web page · Dashboard">
 </p>
 
-| Downloads | FTP (two panes) |
+| Downloads | FTP: servers (tiles) |
 | --- | --- |
-| ![Downloads](docs/screenshots/mockup-web-telechargements.png) | ![FTP](docs/screenshots/mockup-web-ftp-en.png) |
+| ![Downloads](docs/screenshots/mockup-web-telechargements.png) | ![FTP servers](docs/screenshots/mockup-web-ftp-sites-en.png) |
+
+| FTP: explorer (local / remote) | FTP: permissions (chmod) |
+| --- | --- |
+| ![FTP explorer](docs/screenshots/mockup-web-ftp-en.png) | ![FTP chmod](docs/screenshots/mockup-web-ftp-chmod.png) |
 
 | Settings by category | Torrents |
 | --- | --- |

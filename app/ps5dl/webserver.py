@@ -25,11 +25,14 @@ Routes JSON (/api/...) :
   GET  /api/ftp/sites       liste des sites (mots de passe masqués)
   POST /api/ftp/sites       {"action": "save"|"delete", ...}
   POST /api/ftp/local       {"path"}  /  POST /api/ftp/list  {"site_id", "path"}
+  POST /api/ftp/test        {"site_id"}  (vérifie la connexion)
   POST /api/ftp/mkdir       {"site_id", "path"}
   POST /api/ftp/delete      {"site_id", "path", "is_dir"}
   POST /api/ftp/rename      {"site_id", "old", "new"}
+  POST /api/ftp/chmod       {"site_id", "path", "mode"}  (SITE CHMOD)
   POST /api/ftp/download    {"site_id", "path"}  (ajoute au gestionnaire)
-  POST /api/ftp/upload      {"site_id", "local", "remote_dir"}
+  POST /api/ftp/upload      {"site_id", "local", "remote_dir"}  (fichier ou dossier)
+  POST /api/ftp/local/mkdir | rename | delete | chmod | open
   POST /api/uninstall
 """
 
@@ -440,6 +443,11 @@ class Handler(BaseHTTPRequestHandler):
                     if str(body.get("action") or "") == "delete":
                         done = manager.delete_site(str(body.get("id") or ""))
                         return 200, {"ok": True, "done": done}
+                    if str(body.get("action") or "") == "duplicate":
+                        copy = manager.duplicate_site(str(body.get("id") or ""))
+                        copy["password"] = ""
+                        copy["has_password"] = True
+                        return 200, {"ok": True, "site": copy}
                     saved = manager.save_site(body)
                     saved["password"] = ""
                     saved["has_password"] = True
@@ -449,6 +457,34 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if path == "/api/ftp/local" and method == "POST":
                     return 200, {"ok": True, **manager.list_local(body.get("path") or None)}
+                if path == "/api/ftp/local/mkdir" and method == "POST":
+                    return 200, {"ok": True, "path": manager.mkdir_local(str(body.get("path") or ""))}
+                if path == "/api/ftp/local/rename" and method == "POST":
+                    return 200, {
+                        "ok": True,
+                        "path": manager.rename_local(str(body.get("old") or ""), str(body.get("new") or "")),
+                    }
+                if path == "/api/ftp/local/delete" and method == "POST":
+                    return 200, {
+                        "ok": True,
+                        "done": manager.delete_local(str(body.get("path") or ""), bool(body.get("is_dir"))),
+                    }
+                if path == "/api/ftp/local/chmod" and method == "POST":
+                    return 200, {
+                        "ok": True,
+                        "mode": manager.chmod_local(str(body.get("path") or ""), body.get("mode")),
+                    }
+                if path == "/api/ftp/local/open" and method == "POST":
+                    return 200, {"ok": True, "path": manager.open_local(str(body.get("path") or ""))}
+                if path == "/api/ftp/test" and method == "POST":
+                    return 200, {"ok": True, "path": manager.test_site(str(body.get("site_id") or ""))}
+                if path == "/api/ftp/chmod" and method == "POST":
+                    return 200, {
+                        "ok": True,
+                        "mode": manager.chmod_remote(
+                            str(body.get("site_id") or ""), str(body.get("path") or ""), body.get("mode")
+                        ),
+                    }
                 if path == "/api/ftp/list" and method == "POST":
                     return 200, {"ok": True, **manager.list_remote(str(body.get("site_id") or ""), body.get("path"))}
                 if path == "/api/ftp/mkdir" and method == "POST":
@@ -469,7 +505,7 @@ class Handler(BaseHTTPRequestHandler):
                     item = controller.downloads.add(spec["url"], name=spec["name"], kind="ftp")
                     return 200, {"ok": True, "item": item.to_dict()}
                 if path == "/api/ftp/upload" and method == "POST":
-                    target = manager.upload(
+                    target = manager.upload_tree(
                         str(body.get("site_id") or ""),
                         str(body.get("local") or ""),
                         str(body.get("remote_dir") or "/"),
